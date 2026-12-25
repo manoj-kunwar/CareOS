@@ -25,7 +25,7 @@ The system is split into three decoupled apps sharing one Express REST API:
 | **Admin & Doctor dashboard** (`admin/`) | Admin portal (doctors, appointments, reviews, messages) and doctor workspace (schedule, profile, calls) | [doctor-and-patient-admin.vercel.app](https://doctor-and-patient-admin.vercel.app) |
 | **REST API** (`backend/`) | JWT auth, RBAC middleware, appointments, video tokens, reviews, uploads | [careos-ljoq.onrender.com](https://careos-ljoq.onrender.com) |
 
-> Hosted on Render's free tier — the API may take a few seconds to wake up on the first request.
+> **Production status (2026-12-26):** both Vercel web apps respond, but the Render API (`https://careos-ljoq.onrender.com`) is currently unreachable, so sign-in, booking, uploads and video consultations are unavailable on the live site. The application code is verified locally (unit, integration, responsive and end-to-end tests). See [`docs/CAREOS_DEPLOYMENT_GUIDE.md`](docs/CAREOS_DEPLOYMENT_GUIDE.md) for the owner checklist to restore the service and [`docs/CAREOS_TESTING_REPORT.md`](docs/CAREOS_TESTING_REPORT.md) for the evidence behind each claim.
 
 ---
 
@@ -102,6 +102,7 @@ CareOS/
 │       ├── components/      # Navbar, VideoCallRoom, ReviewSection, speciality navigation…
 │       ├── hooks/           # usePageMeta (title, canonical, OG/Twitter)
 │       ├── context/         # AppContext, provider, api helpers
+│       ├── utils/           # slot formatting/availability, doctor filters, image allow-list, profile mapping
 │       └── test/            # Vitest + Testing Library suites
 ├── admin/                   # Admin & doctor dashboard (React + Vite + Tailwind)
 │   └── src/
@@ -231,7 +232,7 @@ npm run dev
 - **Role-based access control without server-side sessions** — every request carries a signed JWT; composable middleware (`authUser`, `authDoctor`, `authAdmin`) verifies the token and role before any controller runs. Admin tokens are validated against the configured admin identity.
 - **Defence in depth** — Helmet security headers on the API, security headers + strict CSP on both Vercel apps, an explicit CORS allowlist, and IP-based rate limits on registration, logins, contact and review submissions.
 - **Server-signed video tokens** — ZEGO Token04 credentials are signed on the server with `ZEGO_SERVER_SECRET`; the browser only ever receives the short-lived room token.
-- **Atomic slot booking** — bookings use a `$ne` guard on the doctor's `slots_booked` map and return `409` on conflicts, so two patients can never hold the same slot.
+- **Atomic, format-safe slot booking** — slot times are canonicalised (`H:MM AM/PM`) and matched with a case/spacing-insensitive regex, so legacy spellings of the same clock time cannot be double-booked. Bookings use an atomic guarded update (conflict → `409`) and cancellations release slots with an atomic `$pull` + empty-day cleanup, preventing lost updates under concurrency.
 - **Single-round-trip appointment queries** — MongoDB aggregation pipelines join doctor and appointment data instead of N+1 lookups.
 - **Modular service boundaries** — Cloudinary, ZegoCloud and auth logic live in small utilities (`utils/`, `middlewares/`) instead of controllers.
 - **Decoupled frontends** — patient app and admin/doctor dashboard deploy independently against the same API and share the same design tokens.
@@ -271,7 +272,15 @@ The service trusts exactly one proxy hop (`trust proxy = 1`) so `req.ip` is the 
 4. Open the service's **Logs** after a deploy: startup logs list every variable as `set`/`missing`, the MongoDB host (credentials removed), each connection attempt, Cloudinary/ZEGO status, the listening port, and a final `CareOS API listening on 0.0.0.0:<port>` line. A crash before that line names the failing configuration variable or the MongoDB connection error.
 5. Verify with `curl -i https://careos-ljoq.onrender.com/api/health` — a healthy service returns `200` with `"status":"ok"` and `"checks":{"database":{"status":"up"}}`.
 
-See [`docs/FINAL_PRODUCTION_VERIFICATION.md`](docs/FINAL_PRODUCTION_VERIFICATION.md) for the latest production verification results, security regression coverage and remaining owner actions.
+### Documentation
+
+| Document | Contents |
+|---|---|
+| [`docs/CAREOS_FINAL_AUDIT.md`](docs/CAREOS_FINAL_AUDIT.md) | Bug register (B1–B15, F1–F7), root causes, implemented fixes and known limitations |
+| [`docs/CAREOS_SECURITY_AUDIT.md`](docs/CAREOS_SECURITY_AUDIT.md) | Security review, fixes, local runtime probes and residual risks |
+| [`docs/CAREOS_TESTING_REPORT.md`](docs/CAREOS_TESTING_REPORT.md) | Final test counts, local end-to-end results, viewport matrix, production checks and test gaps |
+| [`docs/CAREOS_DEPLOYMENT_GUIDE.md`](docs/CAREOS_DEPLOYMENT_GUIDE.md) | Render / Vercel / Atlas / Cloudinary / ZEGO configuration, restore checklist and troubleshooting |
+| [`docs/FINAL_PRODUCTION_VERIFICATION.md`](docs/FINAL_PRODUCTION_VERIFICATION.md) | Production verification record and earlier live smoke evidence |
 
 ---
 
@@ -279,9 +288,9 @@ See [`docs/FINAL_PRODUCTION_VERIFICATION.md`](docs/FINAL_PRODUCTION_VERIFICATION
 
 | App | Lint | Tests | Production build |
 |---|---|---|---|
-| `backend/` | — | `npm test` → **92 passing** (30 suites) | `npm start` |
-| `frontend/` | `npm run lint` | `npm test` → **14 passing** (4 files) | `npm run build` |
-| `admin/` | `npm run lint` | `npm test` → **11 passing** (3 files) | `npm run build` |
+| `backend/` | — | `npm test` → **112 passing** (32 suites) | `npm start` |
+| `frontend/` | `npm run lint` | `npm test` → **27 passing** (8 files) | `npm run build` |
+| `admin/` | `npm run lint` | `npm test` → **13 passing** (5 files) | `npm run build` |
 
 ```bash
 # API — node:test + supertest + in-memory MongoDB (no external services needed)
@@ -294,7 +303,9 @@ cd frontend && npm run lint && npm test && npm run build
 cd admin && npm run lint && npm test && npm run build
 ```
 
-Backend tests cover auth/RBAC, appointment booking conflicts and cancellation, reviews moderation, contact authorization, video token issuance and dashboard stats, plus the production hardening suite: security headers, CORS allowlist enforcement, invalid/expired/wrong-role JWTs, cross-patient access, per-endpoint rate limits (within limit, 429 format, `Retry-After`, independent buckets), environment validation, secret redaction, readiness semantics and a real `server.js` boot → ready → database-outage → graceful-shutdown test. Frontend tests cover page metadata, slot-date formatting, login validation and review submission; admin tests cover login per role, message replies/deletion and formatting helpers.
+Backend tests cover auth/RBAC, appointment booking conflicts and cancellation, reviews moderation, contact authorization, video token issuance and dashboard stats, plus the production hardening suite: security headers, CORS allowlist enforcement, invalid/expired/wrong-role JWTs, cross-patient access, per-endpoint rate limits (within limit, 429 format, `Retry-After`, independent buckets), environment validation, secret redaction, readiness semantics and a real `server.js` boot → ready → database-outage → graceful-shutdown test. Regression tests added in the final audit cover canonical slot times (legacy variants, impossible dates, concurrent cancel + book), atomic slot release when a user record is missing, 72-byte password limits (ASCII and multibyte), concurrent duplicate registration and reviews (one `200`, one `409`), server-derived review author names, profile validation, video timestamp/history bounds, upload error handling and doctor image URL validation. Frontend tests cover page metadata, slot formatting and availability, doctor city/speciality filters, profile field mapping, image upload allow-listing, login validation and review submission; admin tests cover login per role, message replies/deletion, formatting helpers, image allow-listing and the speciality list.
+
+An end-to-end Playwright run (local harness: real API code + in-memory MongoDB + Cloudinary-compatible upload stub + sandbox ZEGO credentials) exercised the full patient, doctor and admin journeys, 6 responsive widths and 32 API security probes — **24/24 workflows, 271/271 checks and 90/90 viewport checks passed**. Live third-party integrations (real Cloudinary uploads, two-browser ZEGO video) and live production workflows remain unverified while the Render API is down; details and limitations are in [`docs/CAREOS_TESTING_REPORT.md`](docs/CAREOS_TESTING_REPORT.md).
 
 ---
 
