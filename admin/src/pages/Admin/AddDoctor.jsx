@@ -175,21 +175,6 @@ const AddDoctor = () => {
           <p className="mt-3 text-[11px] leading-5 text-muted">
             JPG, PNG, WebP or GIF · up to 5 MB · square crop works best.
           </p>
-
-          <ul className="mt-4 flex flex-col gap-2 border-t border-line pt-4 text-[11px] leading-5 text-muted">
-            <li className="flex gap-2">
-              <Icon name="check" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-              A photo is required before the profile can be created.
-            </li>
-            <li className="flex gap-2">
-              <Icon name="check" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-              Use a temporary password of at least 8 characters and share it securely.
-            </li>
-            <li className="flex gap-2">
-              <Icon name="check" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-              Doctors appear in the patient directory as soon as the account is saved.
-            </li>
-          </ul>
         </aside>
 
         {/* Fields */}

@@ -297,7 +297,7 @@ Screenshots were visually reviewed during implementation at desktop (1440), tabl
 - **Patient app:** `frontend/tailwind.config.js`, `frontend/src/index.css`, `frontend/src/main.jsx`, `frontend/src/App.jsx`; `context/ThemeContext.{js,jsx}`, `utils/{theme,display}.js`; `components/{Navbar,Footer,ErrorBoundary,Header,SpecialityMenu,TopDoctors,Banner,ReviewSection,RelatedDoctor,VideoCallRoom,LegalLayout}.jsx`; `components/ui/{Brand,DoctorCard,StatusBadge,ThemeToggle}.jsx`; `pages/{Home,Doctors,Appointment,Login,MyAppointments,MyProfile,MyMessages,Contact,About,Careers,PrivacyPolicy,Terms,NotFound}.jsx`; tests `src/test/{theme,display}.test.js`.
 - **Admin & doctor workspace:** `admin/tailwind.config.js`, `admin/src/index.css`, `admin/src/main.jsx`, `admin/src/App.jsx`; `context/ThemeContext.{js,jsx}`, `utils/{theme,display}.js`; `components/{Icon,Brand,ThemeToggle,Avatar,StatusBadge,Navbar,Sidebar,VideoCallRoom}.jsx`; `pages/Login.jsx`; `pages/Admin/{Dashboard,AllApointments,AddDoctor,DoctorsList,Messages,Reviews}.jsx`; `pages/Doctor/{DoctorDashboard,DoctorAppointments,DoctorProfile}.jsx`; test `src/test/theme.test.js`.
 - **Docs:** this file and `README.md` (test counts, design note, documentation index).
-- **Unchanged:** `backend/`, all routes and redirects, auth/permissions, API helpers, `vercel.json` CSP in both apps, `index.html` files, `assets.js` exports, existing tests.
+- **Unchanged:** `backend/`, all routes and redirects, auth/permissions, API helpers, `vercel.json` CSP in both apps, `index.html` files, existing tests. (Unused legacy asset exports were pruned in the follow-up cleanup — see §11.)
 
 ---
 
@@ -307,3 +307,42 @@ Screenshots were visually reviewed during implementation at desktop (1440), tabl
 2. After Vercel deploys the redesign commit, re-run live smoke checks (patient sign-in/booking, admin add-doctor toggle, doctor profile) and a two-browser ZEGO video call.
 3. Verify the deployed CSP headers still match `vercel.json` and check the browser console for CSP violations on both Vercel apps.
 4. Optionally run a screen-reader pass and real-device check (iOS Safari / Android Chrome) on the key patient booking flow.
+
+---
+
+## 11. Follow-up Cleanup & Declutter Pass (2026-12-26)
+
+A second pass removed dead files/exports and trimmed redundant UI so the product reads more clearly. Every feature, route, API call, auth rule and existing test was kept.
+
+### 11.1 Removed from the repository
+
+| Item | Why it was safe to remove |
+|---|---|
+| `admin/src/assets/` (15 files: asset map + 14 legacy icons/logos) | Not imported anywhere in `admin/src` (including tests). The admin UI uses inline-SVG `Brand`, `Icon` and `Avatar` components. |
+| 8 unused patient asset files: `logo.png`, `group_profiles.webp`, `profile_pic.webp`, `arrow_icon.svg`, `menu_icon.svg`, `cross_icon.png`, `dropdown_icon.svg`, `verified_icon.svg` | Never referenced by the UI after the redesign (brand/logo/menu/verified marks are inline SVG). Their imports/exports were dropped from `frontend/src/assets/assets.js`, which now exports only the four images the UI renders (`appointment_img`, `header_img`, `contact_image`, `about_image`) plus `specialityData`, `specialities` and `formatSlotDate`. |
+| 11 unused icon paths in `admin/src/components/Icon.jsx` | No reference in `admin/src` (including dynamically supplied names). |
+| `formatCallDuration` in `admin/src/utils/display.js` | Unused in the admin/doctor workspace and untested; the tested patient copy in `frontend/src/utils/display.js` is unchanged. |
+
+Docs were reviewed and intentionally kept: they are the verification/audit records linked from the README. `assets/preview.jpg` remains because the README embeds it.
+
+### 11.2 UI simplified
+
+- **Patient navbar:** added `whitespace-nowrap` to nav links and moved the desktop-nav breakpoint from `md` to `lg`, so 768–1023 px tablets use the mobile drawer instead of squeezing "Find doctors" onto two lines (fixed the wrap measured at 768–800 px). At 1024 px and above all four links stay on one line with zero overflow.
+- **Footer:** removed the redundant "Care, simplified." pill and the second tagline line; removed a duplicate "Patient reviews" link that pointed at the same page as "Doctor appointments".
+- **Contact page:** removed the photo overlay caption, the three-card info stack and the careers promo card; replaced them with one compact "Before you write" card (reply time, message history, emergency note). The form is unchanged.
+- **Admin dashboard:** removed the "Overview" eyebrow, subtitle, "Last 6 months" badge and the "Quick actions" panel (it repeated the sidebar links); the bookings chart now spans the full content width.
+- **Admin sidebar:** removed the decorative "Admin workspace" / "Doctor workspace" promo card at the bottom of the rail.
+- **Doctor dashboard:** removed the "Overview" eyebrow, subtitle and the two bottom CTA cards ("Start a consultation", "Keep your profile fresh"), which duplicated the sidebar and header button.
+- **Add doctor:** removed the three-item checklist under the photo uploader; the same guidance is already in the page intro, placeholders and form footer.
+
+### 11.3 Re-verification (local harness, post-cleanup)
+
+| Check | Result |
+|---|---|
+| `frontend` lint / unit tests / build | 0 problems / **37 passed** (10 files) / success |
+| `admin` lint / unit tests / build | 0 problems / **20 passed** (6 files) / success |
+| Local E2E (`qa-e2e.mjs`) | **24/24 workflows, 271/271 checks, 90/90 viewport checks**; 2 console errors (1 ZEGO sandbox, 1 expected admin wrong-password 401), 0 unexpected |
+| Design audit (`qa-design-audit.mjs`) | **144/144** audits, 0 failures, 0 console/page errors |
+| Tablet navbar probe | 768/800/840/900/960 → drawer, no wrap, 0 overflow; 1024/1180/1280/1440 → all links 33 px high, 0 overflow |
+
+Screenshots were reviewed for the changed pages (admin & doctor dashboards, contact, add-doctor, home/footer) at desktop and mobile plus dark mode. The Render API remains unreachable, so live production workflows are still unverified (see §8).

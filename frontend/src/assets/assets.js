@@ -3,16 +3,8 @@
 
 import appointment_img from "./appointment_img.webp";
 import header_img from "./header_img.webp";
-import group_profiles from "./group_profiles.webp";
-import profile_pic from "./profile_pic.webp";
 import contact_image from "./contact_image.webp";
 import about_image from "./about_image.webp";
-import logo from "./logo.png";
-import dropdown_icon from "./dropdown_icon.svg";
-import menu_icon from "./menu_icon.svg";
-import cross_icon from "./cross_icon.png";
-import verified_icon from "./verified_icon.svg";
-import arrow_icon from "./arrow_icon.svg";
 
 // Speciality illustrations (optimised to small WebP files in src/assets).
 import Cardiologist from "./Cardiologist.webp";
@@ -31,16 +23,8 @@ import Urologist from "./Urologist.webp";
 export const assets = {
   appointment_img,
   header_img,
-  group_profiles,
-  logo,
-  profile_pic,
-  arrow_icon,
   contact_image,
   about_image,
-  menu_icon,
-  cross_icon,
-  dropdown_icon,
-  verified_icon,
 };
 
 export const specialityData = [

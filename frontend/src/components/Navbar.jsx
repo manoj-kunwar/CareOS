@@ -15,7 +15,7 @@ import Brand from "./ui/Brand";
 import ThemeToggle from "./ui/ThemeToggle";
 
 const navLinkClass = ({ isActive }) =>
-  `relative rounded-full px-4 py-2 text-sm transition-colors duration-200 ${
+  `relative whitespace-nowrap rounded-full px-4 py-2 text-sm transition-colors duration-200 ${
     isActive
       ? "bg-primary-50 font-semibold text-primary-700"
       : "font-medium text-muted hover:bg-surface-2 hover:text-ink"
@@ -98,7 +98,7 @@ const Navbar = () => {
         <Brand />
 
         {/* Desktop navigation */}
-        <nav aria-label="Primary" className="hidden md:block">
+        <nav aria-label="Primary" className="hidden lg:block">
           <ul className="flex items-center gap-1">
             <li><NavLink to="/" end className={navLinkClass}>Home</NavLink></li>
             <li><NavLink to="/doctors" className={navLinkClass}>Find doctors</NavLink></li>
@@ -174,7 +174,7 @@ const Navbar = () => {
               )}
             </div>
           ) : (
-            <div className="hidden items-center gap-1.5 md:flex">
+            <div className="hidden items-center gap-1.5 lg:flex">
               <Link to="/login" className="btn-ghost">Sign in</Link>
               <Link to="/login" state={{ mode: "Sign Up" }} className="btn-primary">Create account</Link>
             </div>
@@ -187,7 +187,7 @@ const Navbar = () => {
             aria-label="Open navigation menu"
             aria-expanded={menuOpen}
             aria-controls="mobile-menu"
-            className="btn-icon md:hidden"
+            className="btn-icon lg:hidden"
           >
             <LuMenu className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -196,7 +196,7 @@ const Navbar = () => {
 
       {/* Mobile drawer */}
       {menuOpen && (
-        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
           <button
             type="button"
             aria-label="Close navigation menu"

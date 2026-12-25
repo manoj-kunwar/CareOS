@@ -48,23 +48,6 @@ const Sidebar = () => {
           </li>
         ))}
       </ul>
-
-      <div className="mt-auto hidden md:block">
-        <div
-          className="rounded-2xl border p-4"
-          style={{ borderColor: "rgb(var(--sidebar-line))", background: "rgb(var(--sidebar-active) / 0.45)" }}
-        >
-          <p className="flex items-center gap-2 text-xs font-semibold text-[rgb(var(--sidebar-ink))]">
-            <Icon name="shield-check" className="h-4 w-4 shrink-0 text-[rgb(var(--sidebar-accent))]" />
-            {isAdmin ? "Admin workspace" : "Doctor workspace"}
-          </p>
-          <p className="mt-1.5 text-[11px] leading-5 text-[rgb(var(--sidebar-muted))]">
-            {isAdmin
-              ? "Manage bookings, doctors, patient messages and reviews from one place."
-              : "Review your schedule, consult patients over video and keep your profile current."}
-          </p>
-        </div>
-      </div>
     </nav>
   );
 };

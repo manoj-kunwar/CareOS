@@ -17,10 +17,6 @@ const Footer = () => {
             CareOS helps patients find specialists, book appointments online and
             consult by video — in one calm, simple place.
           </p>
-          <p className="mt-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-xs font-medium text-[rgb(var(--footer-muted))]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[rgb(var(--footer-accent))]" aria-hidden="true" />
-            Care, simplified.
-          </p>
         </div>
 
         <nav aria-labelledby="footer-company">
@@ -38,7 +34,6 @@ const Footer = () => {
           <ul className="mt-4 space-y-3">
             <li><Link to="/doctors" className="footer-link">Doctor appointments</Link></li>
             <li><Link to="/my-appointments" className="footer-link">Video consultations</Link></li>
-            <li><Link to="/doctors" className="footer-link">Patient reviews</Link></li>
             <li><Link to="/contact" className="footer-link">Patient support</Link></li>
           </ul>
         </nav>
@@ -64,9 +59,8 @@ const Footer = () => {
       </div>
 
       <div className="relative border-t border-[rgb(var(--footer-line))]">
-        <div className="container-page footer-muted flex flex-col items-center justify-between gap-2 py-5 text-center text-xs sm:flex-row sm:text-left">
+        <div className="container-page footer-muted py-5 text-center text-xs">
           <p>© {year} CareOS. All rights reserved.</p>
-          <p>Built to make booking healthcare simple.</p>
         </div>
       </div>
     </footer>

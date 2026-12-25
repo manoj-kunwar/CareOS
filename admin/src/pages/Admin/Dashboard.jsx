@@ -55,14 +55,6 @@ const CHART_THEMES = {
   },
 };
 
-const QUICK_ACTIONS = [
-  { to: "/all-appointments", label: "All appointments", hint: "Filter and update bookings", icon: "calendar" },
-  { to: "/doctor-list", label: "Manage doctors", hint: "Availability and profiles", icon: "stethoscope" },
-  { to: "/add-doctor", label: "Add a doctor", hint: "Create a new specialist profile", icon: "plus" },
-  { to: "/messages", label: "Patient messages", hint: "Reply to contact enquiries", icon: "mail" },
-  { to: "/reviews", label: "Moderate reviews", hint: "Hide or remove reviews", icon: "star" },
-];
-
 const compactRupees = (value) => {
   const amount = Number(value) || 0;
   if (amount >= 100000) return `₹${(amount / 100000).toFixed(amount % 100000 === 0 ? 0 : 1)}L`;
@@ -173,18 +165,9 @@ const Dashboard = () => {
 
   return (
     <div className="mx-auto max-w-7xl">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="eyebrow">Overview</p>
-          <h1 className="mt-3 font-display text-3xl font-medium tracking-tight text-ink sm:text-4xl">Dashboard</h1>
-          <p className="mt-2 text-sm leading-6 text-muted">
-            A live overview of appointments, doctors and revenue.
-          </p>
-        </div>
-        <span className="badge badge-neutral !px-3 !py-1.5 !text-xs">
-          <Icon name="clock" className="h-3.5 w-3.5" />
-          Last 6 months
-        </span>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="font-display text-3xl font-medium tracking-tight text-ink sm:text-4xl">Dashboard</h1>
+        <p className="text-xs font-medium text-muted">Last six months</p>
       </header>
 
       <dl className="mt-7 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
@@ -309,55 +292,21 @@ const Dashboard = () => {
         </figure>
       </div>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-3">
-        <ChartCard
-          title="Bookings per month"
-          description="All appointments created in the last six months"
-          className="lg:col-span-2"
-        >
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={monthly} margin={{ top: 6, right: 8, left: -16, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="4 4" stroke={palette.grid} vertical={false} />
-              <XAxis dataKey="month" tick={{ fontSize: 11, fill: palette.axis }} axisLine={false} tickLine={false} tickMargin={8} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: palette.axis }} axisLine={false} tickLine={false} />
-              <Tooltip {...tooltipProps} formatter={(value) => [`${value} appointment${value === 1 ? "" : "s"}`, "Bookings"]} />
-              <Bar dataKey="appointments" name="Appointments" fill={palette.bar} radius={[7, 7, 0, 0]} maxBarSize={38} />
-            </BarChart>
-          </ResponsiveContainer>
-        </ChartCard>
-
-        <section className="card min-w-0 p-5 sm:p-6" aria-labelledby="quick-actions-heading">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 id="quick-actions-heading" className="text-sm font-semibold text-ink">Quick actions</h2>
-              <p className="mt-0.5 text-xs leading-5 text-muted">Jump to the most common admin tasks.</p>
-            </div>
-            <span className="icon-tile h-9 w-9 rounded-xl" aria-hidden="true">
-              <Icon name="sparkles" className="h-[18px] w-[18px]" />
-            </span>
-          </div>
-
-          <ul className="mt-5 flex flex-col gap-2">
-            {QUICK_ACTIONS.map((action) => (
-              <li key={action.to}>
-                <Link
-                  to={action.to}
-                  className="group flex items-center gap-3 rounded-2xl border border-line bg-surface px-3.5 py-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary-50"
-                >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-muted transition-colors group-hover:bg-surface group-hover:text-primary" aria-hidden="true">
-                    <Icon name={action.icon} className="h-4 w-4" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-ink">{action.label}</span>
-                    <span className="mt-0.5 block truncate text-[11px] text-muted">{action.hint}</span>
-                  </span>
-                  <Icon name="arrow-up-right" className="h-4 w-4 shrink-0 text-muted transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
+      <ChartCard
+        title="Bookings per month"
+        description="All appointments created in the last six months"
+        className="mt-5"
+      >
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={monthly} margin={{ top: 6, right: 8, left: -8, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="4 4" stroke={palette.grid} vertical={false} />
+            <XAxis dataKey="month" tick={{ fontSize: 11, fill: palette.axis }} axisLine={false} tickLine={false} tickMargin={8} />
+            <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: palette.axis }} axisLine={false} tickLine={false} width={40} />
+            <Tooltip {...tooltipProps} formatter={(value) => [`${value} appointment${value === 1 ? "" : "s"}`, "Bookings"]} />
+            <Bar dataKey="appointments" name="Appointments" fill={palette.bar} radius={[7, 7, 0, 0]} maxBarSize={44} />
+          </BarChart>
+        </ResponsiveContainer>
+      </ChartCard>
 
       <section className="card mt-5 overflow-hidden" aria-labelledby="latest-bookings">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">

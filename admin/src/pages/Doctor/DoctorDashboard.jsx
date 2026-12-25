@@ -68,12 +68,8 @@ const DoctorDashboard = () => {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="eyebrow">Overview</p>
-          <h1 className="mt-3 font-display text-3xl font-medium tracking-tight text-ink sm:text-4xl">Dashboard</h1>
-          <p className="mt-2 text-sm leading-6 text-muted">Your practice at a glance.</p>
-        </div>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="font-display text-3xl font-medium tracking-tight text-ink sm:text-4xl">Dashboard</h1>
         <Link to="/doctor-appointments" className="btn-primary btn-sm">
           View all appointments
           <Icon name="arrow-right" className="h-3.5 w-3.5" />
@@ -158,45 +154,6 @@ const DoctorDashboard = () => {
           </ul>
         )}
       </section>
-
-      <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        <Link
-          to="/doctor-appointments"
-          className="card group flex items-start gap-3.5 p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40"
-        >
-          <span className="icon-tile h-10 w-10 rounded-xl" aria-hidden="true">
-            <Icon name="video" className="h-[18px] w-[18px]" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold text-ink">Start a consultation</span>
-            <span className="mt-0.5 block text-xs leading-5 text-muted">
-              Join upcoming video calls and review call history.
-            </span>
-          </span>
-          <Icon
-            name="arrow-up-right"
-            className="h-4 w-4 shrink-0 text-muted transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary"
-          />
-        </Link>
-        <Link
-          to="/doctor-profile"
-          className="card group flex items-start gap-3.5 p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40"
-        >
-          <span className="icon-tile h-10 w-10 rounded-xl" aria-hidden="true">
-            <Icon name="user-round" className="h-[18px] w-[18px]" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold text-ink">Keep your profile fresh</span>
-            <span className="mt-0.5 block text-xs leading-5 text-muted">
-              Update your fee, bio and whether you are accepting patients.
-            </span>
-          </span>
-          <Icon
-            name="arrow-up-right"
-            className="h-4 w-4 shrink-0 text-muted transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary"
-          />
-        </Link>
-      </div>
     </div>
   );
 };

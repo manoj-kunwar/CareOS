@@ -16,12 +16,3 @@ export const formatAddress = (address) =>
     .map((part) => (part || "").trim())
     .filter(Boolean)
     .join(", ");
-
-/** 125 -> "2m 5s"; handles sub-minute and hour-long calls. */
-export const formatCallDuration = (seconds = 0) => {
-  const total = Math.max(0, Math.round(Number(seconds) || 0));
-  const mins = Math.floor(total / 60);
-  const secs = total % 60;
-  if (mins >= 60) return `${Math.floor(mins / 60)}h ${mins % 60}m`;
-  return `${mins}m ${secs}s`;
-};

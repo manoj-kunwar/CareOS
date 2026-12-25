@@ -73,7 +73,9 @@ All three interfaces share one design language: a warm porcelain canvas, evergre
 - **Admin & Doctor workspace:** sticky glass header, responsive sidebar (icon rail on mobile → labelled rail), KPI dashboards with theme-aware Recharts visuals, filterable appointment/review/inbox cards, grouped add-doctor form with photo preview, doctor profile page with portrait card and practice details — all with skeleton, empty and success states.
 - **Accessibility:** one visible `h1` per page, skip link, labelled controls, `aria-current`/`aria-pressed`/`role="switch"`, visible focus rings, `prefers-reduced-motion` support, and colour tokens tuned for contrast in both themes.
 
-Full inventory, tokens, before/after notes and verification evidence: [`docs/CAREOS_UI_REDESIGN.md`](docs/CAREOS_UI_REDESIGN.md).
+A follow-up declutter pass removed legacy unused assets (the old `admin/src/assets` folder and eight unused patient asset files), unused icon paths and redundant UI blocks (footer badge, contact info-card stack, admin quick-actions panel, sidebar promo card, doctor dashboard CTA cards), and moved the desktop navbar breakpoint to `lg` so tablets use the drawer instead of wrapping links.
+
+Full inventory, tokens, before/after notes, the cleanup log and verification evidence: [`docs/CAREOS_UI_REDESIGN.md`](docs/CAREOS_UI_REDESIGN.md).
 
 ---
 

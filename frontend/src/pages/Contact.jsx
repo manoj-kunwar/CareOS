@@ -1,14 +1,11 @@
 import { useContext, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  LuArrowUpRight,
-  LuBriefcase,
   LuCircleCheck,
   LuClock,
   LuMailCheck,
   LuSend,
   LuShieldAlert,
-  LuUserRoundCheck,
 } from "react-icons/lu";
 import { AppContext } from "../context/AppContext";
 import { assets } from "../assets/assets";
@@ -89,77 +86,43 @@ const Contact = () => {
 
         <div className="mt-12 grid items-start gap-8 lg:grid-cols-5">
           <div className="flex flex-col gap-5 lg:col-span-2">
-            <div className="relative overflow-hidden rounded-[1.75rem] border border-line bg-surface-2">
+            <div className="overflow-hidden rounded-[1.75rem] border border-line bg-surface-2">
               <img
                 src={assets.contact_image}
                 alt="A CareOS support team member ready to help"
-                className="h-60 w-full object-cover sm:h-72"
+                className="aspect-[4/3] w-full object-cover"
                 loading="lazy"
               />
-              <div className="absolute inset-x-3 bottom-3 flex items-center gap-2.5 rounded-2xl border border-line/70 bg-surface/95 px-4 py-3 text-xs font-medium text-ink shadow-card backdrop-blur">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-700" aria-hidden="true">
-                  <LuUserRoundCheck className="h-4 w-4" />
-                </span>
-                Messages go straight to the CareOS care team.
-              </div>
             </div>
 
-            <div className="card divide-y divide-line">
-              <div className="flex gap-3.5 p-5">
-                <span className="icon-tile h-10 w-10 rounded-xl" aria-hidden="true">
-                  <LuMailCheck className="h-[18px] w-[18px]" />
-                </span>
-                <div>
-                  <h2 className="text-sm font-semibold text-ink">Signed-in patients</h2>
-                  <p className="mt-1 text-sm leading-6 text-muted">
-                    Messages sent while signed in are saved to your account so you can follow the
-                    conversation from <Link to="/my-messages" className="link">My messages</Link>.
-                  </p>
-                </div>
-              </div>
-              <div className="flex gap-3.5 p-5">
-                <span className="icon-tile h-10 w-10 rounded-xl" aria-hidden="true">
-                  <LuClock className="h-[18px] w-[18px]" />
-                </span>
-                <div>
-                  <h2 className="text-sm font-semibold text-ink">Response times</h2>
-                  <p className="mt-1 text-sm leading-6 text-muted">
-                    We usually reply within one to two working days. For urgent medical concerns,
-                    please contact your local emergency services instead of using this form.
-                  </p>
-                </div>
-              </div>
-              <div className="flex gap-3.5 p-5">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-warn-line bg-warn-soft text-warn" aria-hidden="true">
-                  <LuShieldAlert className="h-[18px] w-[18px]" />
-                </span>
-                <div>
-                  <h2 className="text-sm font-semibold text-ink">Not an emergency channel</h2>
-                  <p className="mt-1 text-sm leading-6 text-muted">
-                    Do not share sensitive medical details here. Consultations happen inside your
-                    booked video appointment.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="relative overflow-hidden rounded-3xl bg-[rgb(var(--footer))] p-6 text-[rgb(var(--footer-ink))]">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-[radial-gradient(circle,rgba(95,216,196,0.25),transparent_65%)]"
-              />
-              <p className="flex items-center gap-2 text-sm font-semibold">
-                <LuBriefcase className="h-4 w-4 text-[rgb(var(--footer-accent))]" aria-hidden="true" />
-                Interested in working with us?
-              </p>
-              <p className="mt-1.5 text-xs leading-5 text-[rgb(var(--footer-muted))]">See current openings on the careers page.</p>
-              <Link
-                to="/careers"
-                className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#0b1a18] transition-transform hover:-translate-y-0.5"
-              >
-                View careers
-                <LuArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
+            <div className="card p-5 sm:p-6">
+              <h2 className="text-sm font-semibold text-ink">Before you write</h2>
+              <ul className="mt-4 flex flex-col gap-3.5 text-sm leading-6 text-muted">
+                <li className="flex gap-3">
+                  <LuClock className="mt-1 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                  <span>We usually reply within one to two working days.</span>
+                </li>
+                <li className="flex gap-3">
+                  <LuMailCheck className="mt-1 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                  <span>
+                    {token ? (
+                      <>Your messages are saved to your account — follow replies in{" "}
+                        <Link to="/my-messages" className="link">My messages</Link>.</>
+                    ) : (
+                      <>Sign in before sending if you want a copy saved to{" "}
+                        <Link to="/login" className="link">My messages</Link>.</>
+                    )}
+                  </span>
+                </li>
+                <li className="flex gap-3">
+                  <LuShieldAlert className="mt-1 h-4 w-4 shrink-0 text-warn" aria-hidden="true" />
+                  <span>
+                    Not for emergencies — contact your local emergency services instead. Consultations
+                    happen inside your booked video appointment, so avoid sharing sensitive medical
+                    details here.
+                  </span>
+                </li>
+              </ul>
             </div>
           </div>
 
@@ -229,7 +192,6 @@ const Contact = () => {
                 <p className="text-center text-xs leading-5 text-muted">
                   By submitting you agree to our{" "}
                   <Link to="/privacy-policy" className="font-semibold text-primary hover:text-primary-hover">Privacy policy</Link>.
-                  {!token && " Sign in first if you want a copy saved in your account."}
                 </p>
               </form>
             </div>
