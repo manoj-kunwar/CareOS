@@ -8,42 +8,7 @@ import { assets } from "../assets/assets";
 import { usePageMeta } from "../hooks/usePageMeta";
 import RelatedDoctor from "../components/RelatedDoctor";
 import ReviewSection from "../components/ReviewSection";
-
-const DAY_LABELS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
-
-/** Build the next 7 days; each day carries its own date and its display label. */
-const buildDays = () => {
-  const today = new Date();
-  return Array.from({ length: 7 }, (_, offset) => {
-    const date = new Date(today);
-    date.setDate(today.getDate() + offset);
-    date.setHours(0, 0, 0, 0);
-    return {
-      date,
-      key: `${date.getDate()}_${date.getMonth() + 1}_${date.getFullYear()}`,
-      label: DAY_LABELS[date.getDay()],
-      dayNumber: date.getDate(),
-      isToday: offset === 0,
-    };
-  });
-};
-
-/** Half-hour slots between 10:00 and 21:00, formatted like the API stores them. */
-const buildSlotsForDay = (date, now) => {
-  const slots = [];
-  const cursor = new Date(date);
-  cursor.setHours(10, 0, 0, 0);
-  const end = new Date(date);
-  end.setHours(21, 0, 0, 0);
-
-  while (cursor < end) {
-    const time = cursor.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    const isPast = cursor.getTime() <= now.getTime();
-    slots.push({ time, isPast });
-    cursor.setMinutes(cursor.getMinutes() + 30);
-  }
-  return slots;
-};
+import { buildDays, buildSlotsForDay, isSlotTaken } from "../utils/slots";
 
 const Appointment = () => {
   const { docId } = useParams();
@@ -116,7 +81,8 @@ const Appointment = () => {
     const taken = bookedSlots[selectedDay.key] || [];
     return buildSlotsForDay(selectedDay.date, now).map((slot) => ({
       ...slot,
-      isBooked: taken.includes(slot.time),
+      // Legacy stored times ("07:30 PM", lower-case) still match their slot.
+      isBooked: isSlotTaken(taken, slot.time),
     }));
   }, [selectedDay, bookedSlots]);
 

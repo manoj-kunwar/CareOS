@@ -3,15 +3,8 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import { AdminContext } from "../../context/AdminContext";
 import { apiError } from "../../context/api";
-
-const SPECIALITIES = [
-  "General physician",
-  "Gynecologist",
-  "Dermatologist",
-  "Pediatricians",
-  "Neurologist",
-  "Gastroenterologist",
-];
+import { IMAGE_ACCEPT, MAX_IMAGE_BYTES, isAllowedImageFile } from "../../utils/images";
+import { SPECIALITIES } from "../../utils/specialities";
 
 const EXPERIENCE = ["1 Year", "2 Years", "3 Years", "4 Years", "5 Years", "6 Years", "8 Years", "10+ Years"];
 
@@ -42,11 +35,11 @@ const AddDoctor = () => {
   const onImageChange = (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      toast.error("Please choose an image file.");
+    if (!isAllowedImageFile(file)) {
+      toast.error("Please choose a JPG, PNG, WebP or GIF image.");
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
+    if (file.size > MAX_IMAGE_BYTES) {
       toast.error("Image must be under 5MB.");
       return;
     }
@@ -123,8 +116,8 @@ const AddDoctor = () => {
             <label htmlFor="add-doctor-photo" className="btn-secondary cursor-pointer px-4 py-2 text-xs">
               {preview ? "Change photo" : "Upload photo"}
             </label>
-            <input ref={fileRef} id="add-doctor-photo" type="file" accept="image/*" onChange={onImageChange} className="sr-only" />
-            <p className="mt-2 text-xs text-muted">JPG or PNG, square crop works best, up to 5MB.</p>
+            <input ref={fileRef} id="add-doctor-photo" type="file" accept={IMAGE_ACCEPT} onChange={onImageChange} className="sr-only" />
+            <p className="mt-2 text-xs text-muted">JPG, PNG, WebP or GIF, square crop works best, up to 5MB.</p>
             {docImg && (
               <button type="button" onClick={() => { if (preview) URL.revokeObjectURL(preview); setDocImg(null); setPreview(""); if (fileRef.current) fileRef.current.value = ""; }} className="mt-2 text-xs font-semibold text-red-700 underline-offset-2 hover:underline">
                 Remove photo

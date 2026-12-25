@@ -4,6 +4,7 @@ import { toast } from "react-toastify";
 import { DoctorContext } from "../../context/DoctorContext";
 import { AppContext } from "../../context/AppContext";
 import { apiError } from "../../context/api";
+import { IMAGE_ACCEPT, MAX_IMAGE_BYTES, isAllowedImageFile } from "../../utils/images";
 
 const DoctorProfile = () => {
   const { dToken, profileData, setProfileData, getProfileData, backendUrl } =
@@ -30,11 +31,11 @@ const DoctorProfile = () => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      toast.error("Please select a valid image file.");
+    if (!isAllowedImageFile(file)) {
+      toast.error("Please select a JPG, PNG, WebP or GIF image.");
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
+    if (file.size > MAX_IMAGE_BYTES) {
       toast.error("Image must be under 5MB.");
       return;
     }
@@ -167,7 +168,7 @@ const DoctorProfile = () => {
                   >
                     {imageFile ? "Choose a different photo" : "Change photo"}
                   </button>
-                  <input ref={fileRef} id="doctor-photo" type="file" accept="image/*" onChange={handleImageChange} className="sr-only" />
+                  <input ref={fileRef} id="doctor-photo" type="file" accept={IMAGE_ACCEPT} onChange={handleImageChange} className="sr-only" />
                 </>
               )}
               {imageFile && (

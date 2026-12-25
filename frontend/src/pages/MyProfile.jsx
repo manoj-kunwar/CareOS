@@ -3,6 +3,8 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import { AppContext } from "../context/AppContext";
 import { usePageMeta } from "../hooks/usePageMeta";
+import { IMAGE_ACCEPT, MAX_IMAGE_BYTES, isAllowedImageFile } from "../utils/images";
+import { profileContactValue } from "../utils/profile";
 
 const PHONE_PATTERN = /^[+\d][\d\s-]{6,17}$/;
 
@@ -69,11 +71,11 @@ const MyProfile = () => {
   const onPickImage = (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      toast.error("Please choose an image file.");
+    if (!isAllowedImageFile(file)) {
+      toast.error("Please choose a JPG, PNG, WebP or GIF image.");
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
+    if (file.size > MAX_IMAGE_BYTES) {
       toast.error("Image must be 5 MB or smaller.");
       return;
     }
@@ -142,10 +144,10 @@ const MyProfile = () => {
   }
 
   const rows = [
-    { label: "Email", value: userData.email || "—" },
-    { label: "Phone", key: "phone", placeholder: "+91 98765 43210", error: errors.phone },
-    { label: "Address line 1", key: "line1", placeholder: "Street address", error: errors.line1 },
-    { label: "Address line 2", key: "line2", placeholder: "City, state", error: errors.line2 },
+    { label: "Email", value: profileContactValue(userData, "email") },
+    { label: "Phone", key: "phone", value: profileContactValue(userData, "phone"), placeholder: "+91 98765 43210", error: errors.phone },
+    { label: "Address line 1", key: "line1", value: profileContactValue(userData, "line1"), placeholder: "Street address", error: errors.line1 },
+    { label: "Address line 2", key: "line2", value: profileContactValue(userData, "line2"), placeholder: "City, state", error: errors.line2 },
   ];
 
   return (
@@ -180,7 +182,7 @@ const MyProfile = () => {
                       <line x1="12" y1="3" x2="12" y2="15" />
                     </svg>
                   </button>
-                  <input ref={fileInputRef} type="file" accept="image/*" className="sr-only" onChange={onPickImage} aria-label="Profile photo" />
+                  <input ref={fileInputRef} type="file" accept={IMAGE_ACCEPT} className="sr-only" onChange={onPickImage} aria-label="Profile photo" />
                 </>
               )}
             </div>

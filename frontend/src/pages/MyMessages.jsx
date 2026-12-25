@@ -78,6 +78,10 @@ const MyMessages = () => {
   };
 
   const handleUpdate = async (id) => {
+    if (!editData.subject.trim()) {
+      toast.error("Please add a subject before saving.");
+      return;
+    }
     if (editData.message.trim().length < 3) {
       toast.error("Please write a message before saving.");
       return;

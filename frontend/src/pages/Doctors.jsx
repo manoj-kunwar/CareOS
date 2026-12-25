@@ -4,6 +4,7 @@ import { FaRegStar, FaStar } from "react-icons/fa";
 import { AppContext } from "../context/AppContext";
 import { specialities } from "../assets/assets";
 import { usePageMeta } from "../hooks/usePageMeta";
+import { filterDoctors } from "../utils/doctorFilters";
 
 const quickPicks = ["Cardiologist", "Dermatologist", "Neurologist", "Orthopedic", "Pediatricians"];
 
@@ -19,7 +20,9 @@ const Doctors = () => {
   const [minFee, setMinFee] = useState("");
   const [maxFee, setMaxFee] = useState("");
 
-  const activeSpeciality = speciality ? decodeURIComponent(speciality) : "";
+  // React Router already decodes route params; calling decodeURIComponent again
+  // throws URIError for values such as "100%".
+  const activeSpeciality = speciality || "";
 
   // Keep the search box in sync when arriving from the header with ?search=.
   useEffect(() => {
@@ -35,25 +38,18 @@ const Doctors = () => {
     path: activeSpeciality ? `/doctors/${encodeURIComponent(activeSpeciality)}` : "/doctors",
   });
 
-  const filteredDoctors = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return doctors.filter((doc) => {
-      if (activeSpeciality && doc.speciality !== activeSpeciality) return false;
-      if (
-        query &&
-        !doc.name?.toLowerCase().includes(query) &&
-        !doc.speciality?.toLowerCase().includes(query) &&
-        !doc.degree?.toLowerCase().includes(query)
-      ) {
-        return false;
-      }
-      if (city && !doc.address?.city?.toLowerCase().includes(city.trim().toLowerCase())) return false;
-      if (minRating && (doc.averageRating || 0) < Number(minRating)) return false;
-      if (minFee && doc.fees < Number(minFee)) return false;
-      if (maxFee && doc.fees > Number(maxFee)) return false;
-      return true;
-    });
-  }, [doctors, activeSpeciality, search, city, minRating, minFee, maxFee]);
+  const filteredDoctors = useMemo(
+    () =>
+      filterDoctors(doctors, {
+        speciality: activeSpeciality,
+        search,
+        city,
+        minRating,
+        minFee,
+        maxFee,
+      }),
+    [doctors, activeSpeciality, search, city, minRating, minFee, maxFee]
+  );
 
   const hasFilters = Boolean(search || city || minRating || minFee || maxFee || activeSpeciality);
 
