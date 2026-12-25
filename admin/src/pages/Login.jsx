@@ -3,7 +3,14 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import { AdminContext } from "../context/AdminContext";
 import { DoctorContext } from "../context/DoctorContext";
-import { assets } from "../assets/assets";
+import Brand from "../components/Brand";
+import Icon from "../components/Icon";
+
+const points = [
+  { icon: "calendar-check", title: "Run the schedule", text: "Review and manage every appointment across all doctors." },
+  { icon: "stethoscope", title: "Keep profiles current", text: "Add doctors and control who is accepting bookings." },
+  { icon: "message-square", title: "Stay responsive", text: "Answer patient messages and moderate reviews." },
+];
 
 const Login = () => {
   const [role, setRole] = useState("Admin");
@@ -47,17 +54,28 @@ const Login = () => {
   };
 
   return (
-    <main className="flex min-h-screen">
-      <section className="flex flex-1 flex-col justify-center bg-white px-4 py-12 sm:px-10">
-        <div className="mx-auto w-full max-w-sm">
-          <img src={assets.admin_logo} alt="CareOS" width="206" height="200" className="h-11 w-auto object-contain" />
+    <main className="grid min-h-screen bg-canvas lg:grid-cols-[1.02fr_0.98fr]">
+      <section className="flex flex-col justify-center px-5 py-12 sm:px-10 lg:px-16">
+        <div className="mx-auto w-full max-w-md">
+          <header>
+            <Brand to="/" anchor label="CareOS staff sign in" />
 
-          <h1 className="mt-8 text-2xl font-bold tracking-tight text-ink">Sign in to CareOS</h1>
-          <p className="mt-1 text-sm text-muted">
-            Access your {isAdmin ? "admin panel" : "doctor portal"} below.
-          </p>
+            <div className="mt-9">
+              <p className="eyebrow">{isAdmin ? "Admin panel" : "Doctor portal"}</p>
+              <h1 className="mt-4 font-display text-4xl font-medium tracking-tight text-ink sm:text-[2.75rem] sm:leading-[1.08]">
+                Sign in to CareOS
+              </h1>
+              <p className="mt-3 text-sm leading-6 text-muted">
+                Access your {isAdmin ? "admin panel" : "doctor portal"} below.
+              </p>
+            </div>
+          </header>
 
-          <div className="mt-6 flex items-center gap-1 rounded-xl bg-surface p-1" role="tablist" aria-label="Sign-in role">
+          <div
+            className="mt-7 flex items-center gap-1 rounded-full border border-line bg-surface p-1"
+            role="tablist"
+            aria-label="Sign-in role"
+          >
             {["Admin", "Doctor"].map((item) => (
               <button
                 key={item}
@@ -69,10 +87,11 @@ const Login = () => {
                   setEmail("");
                   setPassword("");
                 }}
-                className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-                  role === item ? "bg-white text-ink shadow-sm" : "text-muted hover:text-ink"
+                className={`flex flex-1 items-center justify-center gap-2 rounded-full px-3 py-2 text-sm font-semibold transition-all duration-200 ${
+                  role === item ? "bg-primary text-on-primary shadow-sm" : "text-muted hover:text-ink"
                 }`}
               >
+                <Icon name={item === "Admin" ? "shield-check" : "stethoscope"} className="h-4 w-4" />
                 {item}
               </button>
             ))}
@@ -81,21 +100,31 @@ const Login = () => {
           <form onSubmit={onSubmitHandler} className="mt-6 flex flex-col gap-4">
             <div>
               <label htmlFor="staff-email" className="label">Email</label>
-              <input
-                id="staff-email"
-                type="email"
-                autoComplete="username"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder={isAdmin ? "admin@careos.example" : "doctor@careos.example"}
-                className="input"
-                required
-              />
+              <div className="relative">
+                <Icon
+                  name="mail"
+                  className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted"
+                />
+                <input
+                  id="staff-email"
+                  type="email"
+                  autoComplete="username"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder={isAdmin ? "admin@careos.example" : "doctor@careos.example"}
+                  className="input pl-11"
+                  required
+                />
+              </div>
             </div>
 
             <div>
               <label htmlFor="staff-password" className="label">Password</label>
               <div className="relative">
+                <Icon
+                  name="lock"
+                  className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted"
+                />
                 <input
                   id="staff-password"
                   type={showPassword ? "text" : "password"}
@@ -103,44 +132,86 @@ const Login = () => {
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder="Enter your password"
-                  className="input pr-16"
+                  className="input pl-11 pr-12"
                   required
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((visible) => !visible)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-xs font-semibold text-muted hover:text-ink"
+                  className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-2 hover:text-ink"
                 >
-                  {showPassword ? "Hide" : "Show"}
+                  <Icon name={showPassword ? "eye-off" : "eye"} className="h-[18px] w-[18px]" />
                 </button>
               </div>
             </div>
 
             <button type="submit" disabled={loading} className="btn-primary mt-2 w-full py-3">
               {loading ? "Signing in…" : "Sign in"}
+              {!loading && <Icon name="arrow-right" className="h-4 w-4" />}
             </button>
           </form>
+
+          <p className="mt-8 flex items-start gap-2 text-xs leading-5 text-muted">
+            <Icon name="shield-check" className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+            This panel is for authorised staff only. Patient accounts sign in on the main CareOS site.
+          </p>
         </div>
       </section>
 
-      <aside className="relative hidden flex-1 flex-col justify-center overflow-hidden bg-ink px-12 py-16 text-white lg:flex">
-        <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-primary/30" aria-hidden="true" />
-        <div className="absolute -bottom-28 -left-20 h-96 w-96 rounded-full bg-primary/20" aria-hidden="true" />
+      <aside className="relative hidden flex-col justify-center overflow-hidden bg-[rgb(var(--sidebar))] px-12 py-16 text-white lg:flex">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-[radial-gradient(circle,rgba(95,216,196,0.28),transparent_65%)]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-32 -left-24 h-[26rem] w-[26rem] rounded-full bg-[radial-gradient(circle,rgba(219,84,62,0.22),transparent_65%)]"
+        />
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 400 120"
+          className="pointer-events-none absolute right-10 top-10 h-24 w-72 opacity-30"
+          fill="none"
+          stroke="#5fd8c4"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M0 70h70l18-44 26 86 22-64 14 22h50l16-30 20 60 16-44 12 14h126" />
+        </svg>
 
-        <div className="relative z-10 mx-auto max-w-md">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary-300">CareOS staff</p>
-          <h2 className="mt-4 text-3xl font-bold leading-tight">
-            One calm place to run appointments, doctors and patient messages.
-          </h2>
-          <ul className="mt-8 flex flex-col gap-3 text-sm text-slate-300">
-            <li>· Review and manage every appointment</li>
-            <li>· Keep doctor profiles and availability up to date</li>
-            <li>· Reply to patient messages and moderate reviews</li>
-          </ul>
-          <p className="mt-10 text-xs text-slate-400">
-            This panel is for authorised staff only. Patient accounts sign in on the main CareOS site.
+        <div className="relative z-10 mx-auto w-full max-w-md">
+          <p className="flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#5fd8c4]">
+            <span className="block h-[2px] w-5 rounded-full bg-[#db543e]" aria-hidden="true" />
+            CareOS staff workspace
           </p>
+          <h2 className="mt-5 font-display text-4xl font-medium leading-[1.1] tracking-tight text-white">
+            One calm place to run appointments, doctors and patient care.
+          </h2>
+          <p className="mt-4 text-sm leading-7 text-white/70">
+            The admin panel and doctor portal share one secure workspace. Pick your role to sign in.
+          </p>
+
+          <ul className="mt-9 flex flex-col gap-3">
+            {points.map((point) => (
+              <li
+                key={point.icon}
+                className="flex items-start gap-3.5 rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3.5 backdrop-blur"
+              >
+                <span
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-[#5fd8c4]"
+                  aria-hidden="true"
+                >
+                  <Icon name={point.icon} className="h-[18px] w-[18px]" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-white">{point.title}</span>
+                  <span className="mt-0.5 block text-xs leading-5 text-white/60">{point.text}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       </aside>
     </main>

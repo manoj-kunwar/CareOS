@@ -26,8 +26,8 @@ const MyMessages = lazy(() => import("./pages/MyMessages"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 const RouteFallback = () => (
-  <div role="status" aria-live="polite" className="flex min-h-[60vh] items-center justify-center bg-surface">
-    <span className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+  <div role="status" aria-live="polite" className="flex min-h-[60vh] items-center justify-center bg-canvas">
+    <span className="h-9 w-9 animate-spin rounded-full border-[3px] border-primary/25 border-t-primary" />
     <span className="sr-only">Loading page…</span>
   </div>
 );
@@ -50,7 +50,7 @@ const App = () => {
 
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary focus:shadow-lg"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-primary focus:px-5 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-on-primary focus:shadow-lift"
       >
         Skip to main content
       </a>

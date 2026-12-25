@@ -1,14 +1,18 @@
 import { useCallback, useContext, useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
+import { LuMessageSquareQuote, LuPencil, LuStar, LuTrash2 } from "react-icons/lu";
 import { AppContext } from "../context/AppContext";
+import { getInitials } from "../utils/display";
 
 const StarDisplay = ({ rating, size = "text-base" }) => (
   <div className="flex gap-0.5" aria-label={`Rated ${rating} out of 5`} role="img">
     {[1, 2, 3, 4, 5].map((star) => (
-      <span key={star} aria-hidden="true" className={`${size} ${star <= rating ? "text-amber-500" : "text-slate-300"}`}>
-        ★
-      </span>
+      <LuStar
+        key={star}
+        aria-hidden="true"
+        className={`${size} ${star <= rating ? "fill-amber-400 text-amber-400" : "fill-transparent text-line-strong"}`}
+      />
     ))}
   </div>
 );
@@ -23,11 +27,11 @@ const StarInput = ({ value, onChange }) => (
         aria-checked={value === star}
         aria-label={`Rate ${star} star${star > 1 ? "s" : ""}`}
         onClick={() => onChange(star)}
-        className={`text-3xl leading-none transition-transform hover:scale-110 ${
-          star <= value ? "text-amber-500" : "text-slate-300"
+        className={`rounded-xl p-1.5 transition-transform duration-150 hover:scale-110 focus-visible:outline-offset-2 ${
+          star <= value ? "text-amber-400" : "text-line-strong hover:text-amber-300"
         }`}
       >
-        ★
+        <LuStar className={`h-8 w-8 ${star <= value ? "fill-amber-400" : "fill-transparent"}`} aria-hidden="true" />
       </button>
     ))}
   </div>
@@ -39,33 +43,28 @@ const ReviewCard = ({ review, currentUserId, onEdit, onDelete }) => {
     String(review.patientId?._id) === String(currentUserId);
 
   return (
-    <li className="card p-5">
+    <li className="card flex h-full flex-col p-5 sm:p-6">
       <div className="flex items-center gap-3">
-        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-primary-50 font-bold text-primary" aria-hidden="true">
-          {review.patientName?.[0]?.toUpperCase() || "P"}
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary-50 text-sm font-bold text-primary-700" aria-hidden="true">
+          {getInitials(review.patientName)}
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-ink">{review.patientName}</p>
           <p className="text-xs text-muted">{new Date(review.createdAt).toLocaleDateString()}</p>
         </div>
-      </div>
-
-      <div className="mt-3">
         <StarDisplay rating={review.rating} />
       </div>
 
-      <p className="mt-3 whitespace-pre-line break-words text-sm leading-6 text-muted">{review.comment}</p>
+      <p className="mt-4 flex-1 whitespace-pre-line break-words text-sm leading-6 text-muted">{review.comment}</p>
 
       {isOwner && (
-        <div className="mt-4 flex gap-2">
-          <button type="button" onClick={() => onEdit(review)} className="btn-secondary px-4 py-2 text-xs">
+        <div className="mt-5 flex gap-2 border-t border-line pt-4">
+          <button type="button" onClick={() => onEdit(review)} className="btn-secondary btn-sm">
+            <LuPencil className="h-3.5 w-3.5" aria-hidden="true" />
             Edit
           </button>
-          <button
-            type="button"
-            onClick={() => onDelete(review._id)}
-            className="inline-flex items-center justify-center rounded-full border border-red-200 bg-white px-4 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50"
-          >
+          <button type="button" onClick={() => onDelete(review._id)} className="btn-danger">
+            <LuTrash2 className="h-3.5 w-3.5" aria-hidden="true" />
             Delete
           </button>
         </div>
@@ -117,12 +116,14 @@ const ReviewForm = ({ doctorId, existingReview, onSuccess, onCancel, onReviewCha
   };
 
   return (
-    <div className="card mb-6 p-6">
-      <h3 className="text-lg font-semibold text-ink">{existingReview ? "Edit your review" : "Write a review"}</h3>
+    <div className="card border-primary/20 p-6 sm:p-7">
+      <h3 className="font-display text-2xl font-medium tracking-tight text-ink">
+        {existingReview ? "Edit your review" : "Write a review"}
+      </h3>
       <p className="mt-1 text-sm text-muted">Your feedback helps other patients choose with confidence.</p>
 
       <form onSubmit={handleSubmit} className="mt-5">
-        <div className="mb-4">
+        <div className="mb-5">
           <span className="label">Rating</span>
           <StarInput value={rating} onChange={setRating} />
         </div>
@@ -140,7 +141,7 @@ const ReviewForm = ({ doctorId, existingReview, onSuccess, onCancel, onReviewCha
           className="input resize-y"
         />
 
-        <div className="mt-4 flex gap-3">
+        <div className="mt-5 flex flex-wrap gap-3">
           <button type="submit" className="btn-primary" disabled={saving}>
             {saving ? "Saving…" : existingReview ? "Update review" : "Submit review"}
           </button>
@@ -208,78 +209,101 @@ const ReviewSection = ({ doctorId, onReviewChange }) => {
       ? (reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length).toFixed(1)
       : null;
 
-  return (
-    <section className="mt-12" aria-labelledby="reviews-heading">
-      <div className="card flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 id="reviews-heading" className="text-xl font-bold text-ink">
-            Patient reviews
-          </h2>
-          <div aria-live="polite" className="mt-2 flex items-center gap-3">
-            {avg ? (
-              <>
-                <span className="text-3xl font-bold text-ink">{avg}</span>
-                <div>
-                  <StarDisplay rating={Math.round(Number(avg))} />
-                  <p className="mt-0.5 text-xs text-muted">
-                    Based on {reviews.length} review{reviews.length === 1 ? "" : "s"}
-                  </p>
-                </div>
-              </>
-            ) : (
-              <p className="text-sm text-muted">No reviews yet. Be the first to share your experience.</p>
-            )}
-          </div>
-        </div>
+  const distribution = [5, 4, 3, 2, 1].map((star) => ({
+    star,
+    count: reviews.filter((review) => review.rating === star).length,
+  }));
 
-        {token ? (
-          <button
-            type="button"
-            onClick={() => {
-              setEditingReview(null);
-              setShowForm((open) => !open);
-            }}
-            className="btn-primary self-start sm:self-auto"
-          >
-            {showForm ? "Close form" : "Write a review"}
-          </button>
-        ) : (
-          <p className="text-sm text-muted">Sign in to leave a review.</p>
-        )}
+  return (
+    <section className="mt-14" aria-labelledby="reviews-heading">
+      <div className="card overflow-hidden">
+        <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-8">
+            <div>
+              <p className="eyebrow">Feedback</p>
+              <h2 id="reviews-heading" className="mt-3 font-display text-3xl font-medium tracking-tight text-ink">
+                Patient reviews
+              </h2>
+            </div>
+
+            <div aria-live="polite" className="flex items-center gap-5 sm:border-l sm:border-line sm:pl-8">
+              {avg ? (
+                <>
+                  <div className="text-center">
+                    <span className="block font-display text-5xl font-medium leading-none tracking-tight text-ink">{avg}</span>
+                    <span className="mt-1.5 block text-[11px] font-medium uppercase tracking-[0.14em] text-muted">out of 5</span>
+                  </div>
+                  <div>
+                    <StarDisplay rating={Math.round(Number(avg))} size="text-lg" />
+                    <p className="mt-1 text-xs text-muted">
+                      Based on {reviews.length} review{reviews.length === 1 ? "" : "s"}
+                    </p>
+                  </div>
+                  <div className="hidden flex-col gap-1 sm:flex" aria-hidden="true">
+                    {distribution.slice(0, 4).map(({ star, count }) => (
+                      <div key={star} className="flex items-center gap-2">
+                        <span className="w-5 text-right text-[10px] tabular-nums text-muted">{star}★</span>
+                        <span className="h-1.5 w-20 overflow-hidden rounded-full bg-surface-2">
+                          <span
+                            className="block h-full rounded-full bg-amber-400"
+                            style={{ width: `${reviews.length ? (count / reviews.length) * 100 : 0}%` }}
+                          />
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <p className="text-sm text-muted">No reviews yet. Be the first to share your experience.</p>
+              )}
+            </div>
+          </div>
+
+          {token ? (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingReview(null);
+                setShowForm((open) => !open);
+              }}
+              className="btn-primary self-start sm:self-auto"
+            >
+              {showForm ? "Close form" : "Write a review"}
+            </button>
+          ) : (
+            <p className="text-sm text-muted">Sign in to leave a review.</p>
+          )}
+        </div>
       </div>
 
-      {showForm && (
-        <div className="mt-4">
+      {(showForm || editingReview) && (
+        <div className="mt-5">
           <ReviewForm
-            doctorId={doctorId}
-            onSuccess={handleSuccess}
-            onCancel={() => setShowForm(false)}
-            onReviewChange={onReviewChange}
-          />
-        </div>
-      )}
-
-      {editingReview && (
-        <div className="mt-4">
-          <ReviewForm
+            key={editingReview?._id || "new"}
             doctorId={doctorId}
             existingReview={editingReview}
             onSuccess={handleSuccess}
-            onCancel={() => setEditingReview(null)}
+            onCancel={() => {
+              setShowForm(false);
+              setEditingReview(null);
+            }}
             onReviewChange={onReviewChange}
           />
         </div>
       )}
 
       {loading ? (
-        <div className="mt-4 grid gap-4 md:grid-cols-2" aria-hidden="true">
-          <div className="h-36 animate-pulse rounded-2xl border border-line bg-white" />
-          <div className="h-36 animate-pulse rounded-2xl border border-line bg-white" />
+        <div className="mt-5 grid gap-4 md:grid-cols-2" aria-hidden="true">
+          <div className="skeleton h-40" />
+          <div className="skeleton h-40" />
         </div>
       ) : reviews.length === 0 ? (
-        <p className="mt-6 text-sm text-muted">No patient reviews for this doctor yet.</p>
+        <div className="card-muted mt-5 flex flex-col items-center px-6 py-10 text-center">
+          <LuMessageSquareQuote className="h-6 w-6 text-muted" aria-hidden="true" />
+          <p className="mt-3 text-sm text-muted">No patient reviews for this doctor yet.</p>
+        </div>
       ) : (
-        <ul className="mt-4 grid gap-4 md:grid-cols-2">
+        <ul className="mt-5 grid gap-4 md:grid-cols-2">
           {reviews.map((review) => (
             <ReviewCard
               key={review._id}

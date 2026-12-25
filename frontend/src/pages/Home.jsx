@@ -1,4 +1,3 @@
-import React from "react";
 import Header from "../components/Header";
 import SpecialityMenu from "../components/SpecialityMenu";
 import TopDoctors from "../components/TopDoctors";
@@ -6,18 +5,16 @@ import Banner from "../components/Banner";
 
 const Home = () => {
   return (
-    <>
+    <div className="bg-canvas">
       <Header />
 
-      {/* Sections with margin */}
-      <div className="mx-4 sm:mx-[8%]">
+      <div className="container-page">
         <SpecialityMenu />
         <TopDoctors />
       </div>
 
-      {/* Full width banner */}
       <Banner />
-    </>
+    </div>
   );
 };
 

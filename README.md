@@ -63,11 +63,25 @@ The system is split into three decoupled apps sharing one Express REST API:
 
 ---
 
+## 🎨 Design System — "Clinical Calm"
+
+All three interfaces share one design language: a warm porcelain canvas, evergreen primary, coral vital accent, editorial serif display over a quiet system sans, and a CSS-variable-backed semantic token set (`canvas`, `surface`, `ink`, `line`, `primary`, `accent`, status colours) mapped into Tailwind so light and dark themes stay consistent.
+
+- **Light + dark themes** with a persistent toggle in every patient and staff header, OS-preference following and `theme-color` updates. Theme initialisation runs in `main.jsx` (no inline script, so the strict Vercel CSP is unchanged) and uses local font stacks — no new external origins.
+- **Inline-SVG brand lockup** (pulse tile + coral dot + serif wordmark) replaces the old raster logos in the UI.
+- **Patient app:** glass sticky navbar with an accessible mobile drawer, editorial home and doctor discovery, shared `DoctorCard`, slot-based booking with a sticky summary, appointment cards with status badges, avatar/profile editor, message inbox, star-review editor, `LegalLayout` for policy pages, `ErrorBoundary`, 404.
+- **Admin & Doctor workspace:** sticky glass header, responsive sidebar (icon rail on mobile → labelled rail), KPI dashboards with theme-aware Recharts visuals, filterable appointment/review/inbox cards, grouped add-doctor form with photo preview, doctor profile page with portrait card and practice details — all with skeleton, empty and success states.
+- **Accessibility:** one visible `h1` per page, skip link, labelled controls, `aria-current`/`aria-pressed`/`role="switch"`, visible focus rings, `prefers-reduced-motion` support, and colour tokens tuned for contrast in both themes.
+
+Full inventory, tokens, before/after notes and verification evidence: [`docs/CAREOS_UI_REDESIGN.md`](docs/CAREOS_UI_REDESIGN.md).
+
+---
+
 ## 🛠️ Tech Stack
 
 | Layer | Technologies |
 |---|---|
-| **Frontend & Admin** | React 19, Vite, React Router, Tailwind CSS (shared design tokens), Axios, react-toastify, Recharts, ZegoCloud UIKit Prebuilt |
+| **Frontend & Admin** | React 19, Vite, React Router, Tailwind CSS (shared "Clinical Calm" design tokens + light/dark themes), Axios, react-toastify, Recharts, ZegoCloud UIKit Prebuilt |
 | **Backend** | Node.js, Express, REST APIs |
 | **Database** | MongoDB, Mongoose |
 | **Auth & Security** | JWT (role-scoped tokens — `authUser`, `authDoctor`, `authAdmin`), bcrypt, CORS allowlist, Helmet security headers, per-endpoint rate limiting, payload validation |
@@ -236,7 +250,7 @@ npm run dev
 - **Single-round-trip appointment queries** — MongoDB aggregation pipelines join doctor and appointment data instead of N+1 lookups.
 - **Modular service boundaries** — Cloudinary, ZegoCloud and auth logic live in small utilities (`utils/`, `middlewares/`) instead of controllers.
 - **Decoupled frontends** — patient app and admin/doctor dashboard deploy independently against the same API and share the same design tokens.
-- **Accessible, SEO-ready UI** — semantic landmarks, one `h1` per page, labelled forms, skip link, per-route titles/descriptions/canonical/OG tags, `robots.txt` and `sitemap.xml`.
+- **Accessible, SEO-ready UI** — semantic landmarks, one `h1` per page, labelled forms, skip link, per-route titles/descriptions/canonical/OG tags, `robots.txt` and `sitemap.xml`; light/dark "Clinical Calm" themes with no inline scripts or external font origins so the strict Vercel CSP stays intact.
 
 ---
 
@@ -276,6 +290,7 @@ The service trusts exactly one proxy hop (`trust proxy = 1`) so `req.ip` is the 
 
 | Document | Contents |
 |---|---|
+| [`docs/CAREOS_UI_REDESIGN.md`](docs/CAREOS_UI_REDESIGN.md) | "Clinical Calm" redesign: references, tokens, themes, component inventory, before/after, accessibility, verification evidence and limitations |
 | [`docs/CAREOS_FINAL_AUDIT.md`](docs/CAREOS_FINAL_AUDIT.md) | Bug register (B1–B15, F1–F7), root causes, implemented fixes and known limitations |
 | [`docs/CAREOS_SECURITY_AUDIT.md`](docs/CAREOS_SECURITY_AUDIT.md) | Security review, fixes, local runtime probes and residual risks |
 | [`docs/CAREOS_TESTING_REPORT.md`](docs/CAREOS_TESTING_REPORT.md) | Final test counts, local end-to-end results, viewport matrix, production checks and test gaps |
@@ -289,8 +304,8 @@ The service trusts exactly one proxy hop (`trust proxy = 1`) so `req.ip` is the 
 | App | Lint | Tests | Production build |
 |---|---|---|---|
 | `backend/` | — | `npm test` → **112 passing** (32 suites) | `npm start` |
-| `frontend/` | `npm run lint` | `npm test` → **27 passing** (8 files) | `npm run build` |
-| `admin/` | `npm run lint` | `npm test` → **13 passing** (5 files) | `npm run build` |
+| `frontend/` | `npm run lint` | `npm test` → **37 passing** (10 files) | `npm run build` |
+| `admin/` | `npm run lint` | `npm test` → **20 passing** (6 files) | `npm run build` |
 
 ```bash
 # API — node:test + supertest + in-memory MongoDB (no external services needed)
@@ -303,9 +318,9 @@ cd frontend && npm run lint && npm test && npm run build
 cd admin && npm run lint && npm test && npm run build
 ```
 
-Backend tests cover auth/RBAC, appointment booking conflicts and cancellation, reviews moderation, contact authorization, video token issuance and dashboard stats, plus the production hardening suite: security headers, CORS allowlist enforcement, invalid/expired/wrong-role JWTs, cross-patient access, per-endpoint rate limits (within limit, 429 format, `Retry-After`, independent buckets), environment validation, secret redaction, readiness semantics and a real `server.js` boot → ready → database-outage → graceful-shutdown test. Regression tests added in the final audit cover canonical slot times (legacy variants, impossible dates, concurrent cancel + book), atomic slot release when a user record is missing, 72-byte password limits (ASCII and multibyte), concurrent duplicate registration and reviews (one `200`, one `409`), server-derived review author names, profile validation, video timestamp/history bounds, upload error handling and doctor image URL validation. Frontend tests cover page metadata, slot formatting and availability, doctor city/speciality filters, profile field mapping, image upload allow-listing, login validation and review submission; admin tests cover login per role, message replies/deletion, formatting helpers, image allow-listing and the speciality list.
+Backend tests cover auth/RBAC, appointment booking conflicts and cancellation, reviews moderation, contact authorization, video token issuance and dashboard stats, plus the production hardening suite: security headers, CORS allowlist enforcement, invalid/expired/wrong-role JWTs, cross-patient access, per-endpoint rate limits (within limit, 429 format, `Retry-After`, independent buckets), environment validation, secret redaction, readiness semantics and a real `server.js` boot → ready → database-outage → graceful-shutdown test. Regression tests added in the final audit cover canonical slot times (legacy variants, impossible dates, concurrent cancel + book), atomic slot release when a user record is missing, 72-byte password limits (ASCII and multibyte), concurrent duplicate registration and reviews (one `200`, one `409`), server-derived review author names, profile validation, video timestamp/history bounds, upload error handling and doctor image URL validation. Frontend tests cover page metadata, slot formatting and availability, doctor city/speciality filters, profile field mapping, image upload allow-listing, login validation, review submission, theme helpers and display formatters; admin tests cover login per role, message replies/deletion, formatting helpers, image allow-listing, the speciality list and theme helpers.
 
-An end-to-end Playwright run (local harness: real API code + in-memory MongoDB + Cloudinary-compatible upload stub + sandbox ZEGO credentials) exercised the full patient, doctor and admin journeys, 6 responsive widths and 32 API security probes — **24/24 workflows, 271/271 checks and 90/90 viewport checks passed**. Live third-party integrations (real Cloudinary uploads, two-browser ZEGO video) and live production workflows remain unverified while the Render API is down; details and limitations are in [`docs/CAREOS_TESTING_REPORT.md`](docs/CAREOS_TESTING_REPORT.md).
+An end-to-end Playwright run (local harness: real API code + in-memory MongoDB + Cloudinary-compatible upload stub + sandbox ZEGO credentials) exercised the full patient, doctor and admin journeys, 6 responsive widths and 32 API security probes — **24/24 workflows, 271/271 checks and 90/90 viewport checks passed**. The redesign round re-ran the same suite with unchanged assertions and added a design audit of 18 routes across 6 widths in light mode and 2 in dark mode — **144/144 audits passed** (no horizontal overflow, one visible `h1` per page, labelled controls, zero unexpected console errors). Live third-party integrations (real Cloudinary uploads, two-browser ZEGO video) and live production workflows remain unverified while the Render API is down; details and limitations are in [`docs/CAREOS_TESTING_REPORT.md`](docs/CAREOS_TESTING_REPORT.md) and [`docs/CAREOS_UI_REDESIGN.md`](docs/CAREOS_UI_REDESIGN.md).
 
 ---
 

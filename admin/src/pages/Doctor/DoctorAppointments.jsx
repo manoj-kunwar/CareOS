@@ -4,11 +4,23 @@ import { toast } from "react-toastify";
 import { DoctorContext } from "../../context/DoctorContext";
 import { AppContext } from "../../context/AppContext";
 import { apiError } from "../../context/api";
+import Avatar from "../../components/Avatar";
+import Icon from "../../components/Icon";
+import StatusBadge from "../../components/StatusBadge";
+
 const VideoCallRoom = lazy(() => import("../../components/VideoCallRoom"));
 
 const fmtDuration = (seconds) => `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 
-const statusClass = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold";
+const STATUS_FILTERS = ["all", "upcoming", "completed", "cancelled"];
+
+const ListSkeleton = () => (
+  <div className="mt-5 flex flex-col gap-3" aria-hidden="true">
+    {[1, 2, 3].map((item) => (
+      <div key={item} className="skeleton h-36" />
+    ))}
+  </div>
+);
 
 const DoctorAppointments = () => {
   const {
@@ -27,9 +39,21 @@ const DoctorAppointments = () => {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [busyId, setBusyId] = useState("");
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (dToken) getAppointments();
+    if (!dToken) {
+      setLoading(false);
+      return undefined;
+    }
+    let active = true;
+    setLoading(true);
+    Promise.resolve(getAppointments()).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
   }, [dToken, getAppointments]);
 
   const startCall = async (appointmentId) => {
@@ -73,10 +97,23 @@ const DoctorAppointments = () => {
     getAppointments();
   };
 
+  const counts = useMemo(() => {
+    const result = { all: appointments.length, upcoming: 0, completed: 0, cancelled: 0 };
+    for (const item of appointments) {
+      if (item.cancelled) result.cancelled += 1;
+      else if (item.isCompleted) result.completed += 1;
+      else result.upcoming += 1;
+    }
+    return result;
+  }, [appointments]);
+
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
     return appointments.filter((item) => {
-      const matches = !query || item.userData?.name?.toLowerCase().includes(query);
+      const matches =
+        !query ||
+        item.userData?.name?.toLowerCase().includes(query) ||
+        item.userData?.email?.toLowerCase().includes(query);
       const state =
         status === "all" ||
         (status === "upcoming" && !item.cancelled && !item.isCompleted) ||
@@ -88,16 +125,28 @@ const DoctorAppointments = () => {
 
   const runAction = async (id, action) => {
     setBusyId(id);
-    await action(id);
-    setBusyId("");
+    try {
+      await action(id);
+    } finally {
+      setBusyId("");
+    }
   };
+
+  const hasFilters = Boolean(search.trim() || status !== "all");
 
   if (callData) {
     return (
       <Suspense
         fallback={
-          <div role="status" aria-live="polite" className="flex min-h-[50vh] items-center justify-center">
-            <span className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex min-h-[60vh] flex-col items-center justify-center gap-3"
+          >
+            <span
+              className="h-9 w-9 animate-spin rounded-full border-[3px] border-primary/25 border-t-primary"
+              aria-hidden="true"
+            />
             <span className="sr-only">Starting video call…</span>
           </div>
         }
@@ -117,103 +166,177 @@ const DoctorAppointments = () => {
     <div className="mx-auto max-w-6xl">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink">Appointments</h1>
-          <p className="mt-1 text-sm text-muted">Start video consultations and update the status of each booking.</p>
+          <p className="eyebrow">Schedule</p>
+          <h1 className="mt-3 font-display text-3xl font-medium tracking-tight text-ink sm:text-4xl">Appointments</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
+            Start video consultations and update the status of each booking.
+          </p>
         </div>
-        <span className="rounded-full border border-line bg-white px-3.5 py-1 text-xs font-semibold text-muted">
+        <span className="badge badge-neutral !px-3.5 !py-1.5 !text-xs tabular-nums">
           {filtered.length} of {appointments.length}
         </span>
       </header>
 
-      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="flex-1">
-          <label htmlFor="doctor-appointment-search" className="sr-only">Search by patient name</label>
-          <input
-            id="doctor-appointment-search"
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search by patient name…"
-            className="input"
-          />
+      <div className="card mt-6 flex flex-col gap-4 p-4 sm:p-5">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="relative min-w-0 flex-1 lg:max-w-md">
+            <label htmlFor="doctor-appointment-search" className="sr-only">Search by patient name</label>
+            <Icon
+              name="search"
+              className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted"
+            />
+            <input
+              id="doctor-appointment-search"
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search by patient name…"
+              className="input pl-11"
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by status">
+            {STATUS_FILTERS.map((item) => (
+              <button
+                key={item}
+                type="button"
+                onClick={() => setStatus(item)}
+                aria-pressed={status === item}
+                className={`chip btn-sm capitalize ${status === item ? "chip-active" : ""}`}
+              >
+                {item}
+                <span
+                  aria-hidden="true"
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums ${
+                    status === item ? "bg-on-primary/15 text-on-primary" : "bg-surface-2 text-muted"
+                  }`}
+                >
+                  {counts[item]}
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by status">
-          {["all", "upcoming", "completed", "cancelled"].map((item) => (
+
+        {hasFilters && !loading && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs text-muted">
+            <span>
+              Showing <span className="font-semibold text-ink">{filtered.length}</span> of {appointments.length} bookings
+            </span>
             <button
-              key={item}
               type="button"
-              onClick={() => setStatus(item)}
-              aria-pressed={status === item}
-              className={`rounded-full px-4 py-2 text-sm font-semibold capitalize transition-colors ${
-                status === item
-                  ? "bg-primary text-white"
-                  : "border border-line bg-white text-muted hover:border-primary hover:text-primary"
-              }`}
+              onClick={() => {
+                setSearch("");
+                setStatus("all");
+              }}
+              className="link text-xs"
             >
-              {item}
+              Clear filters
             </button>
-          ))}
-        </div>
+          </div>
+        )}
       </div>
 
-      {filtered.length === 0 ? (
-        <div className="card mt-6 px-6 py-16 text-center">
-          <p className="text-base font-semibold text-ink">No appointments found</p>
-          <p className="mt-1 text-sm text-muted">
-            {appointments.length === 0 ? "Patient bookings will appear here." : "Try a different search or filter."}
+      {loading && appointments.length === 0 ? (
+        <div role="status" aria-live="polite">
+          <ListSkeleton />
+          <span className="sr-only">Loading appointments…</span>
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="card mt-5 flex flex-col items-center px-6 py-16 text-center">
+          <span className="icon-tile h-12 w-12" aria-hidden="true">
+            <Icon name="calendar" className="h-5 w-5" />
+          </span>
+          <p className="mt-4 text-base font-semibold text-ink">No appointments found</p>
+          <p className="mt-1 max-w-sm text-sm leading-6 text-muted">
+            {appointments.length === 0
+              ? "Patient bookings will appear here as soon as they schedule a consultation."
+              : "Try a different search or status filter."}
           </p>
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch("");
+                setStatus("all");
+              }}
+              className="btn-secondary mt-5"
+            >
+              Clear filters
+            </button>
+          )}
         </div>
       ) : (
-        <ul className="mt-6 flex flex-col gap-3">
+        <ul className="mt-5 flex flex-col gap-3">
           {filtered.map((item) => {
             const patient = item.userData || {};
             const busy = busyId === item._id;
             const history = historyMap[item._id] || [];
+            const isOpen = !item.cancelled && !item.isCompleted;
+            const age = patient.dob ? calculateAge(patient.dob) : null;
+            const historyOpen = openHistory === item._id;
+
             return (
               <li key={item._id} className="card overflow-hidden">
-                <div className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
-                  <div className="flex min-w-0 items-center gap-3">
-                    {patient.image ? (
-                      <img src={patient.image} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />
-                    ) : (
-                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-50 text-sm font-bold text-primary" aria-hidden="true">
-                        {patient.name?.[0]?.toUpperCase() || "P"}
-                      </span>
-                    )}
+                <div className="flex flex-col gap-4 p-4 sm:p-5 xl:flex-row xl:items-center xl:justify-between">
+                  <div className="flex min-w-0 items-start gap-3.5">
+                    <Avatar
+                      src={patient.image}
+                      name={patient.name}
+                      fallback="P"
+                      className="h-12 w-12 rounded-2xl"
+                      textClass="text-sm"
+                    />
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-ink">{patient.name || "Patient"}</p>
-                      <p className="truncate text-xs text-muted">
-                        {calculateAge(patient.dob)} yrs · {slotDateFormat(item.slotDate)}, {item.slotTime} · {currency}{item.amount}
-                      </p>
-                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {item.cancelled ? (
-                          <span className={`${statusClass} bg-red-50 text-red-700`}>Cancelled</span>
-                        ) : item.isCompleted ? (
-                          <span className={`${statusClass} bg-emerald-50 text-emerald-700`}>Completed</span>
-                        ) : (
-                          <span className={`${statusClass} bg-primary-50 text-primary`}>Upcoming</span>
-                        )}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate text-[15px] font-semibold tracking-tight text-ink">
+                          {patient.name || "Patient"}
+                        </p>
+                        <StatusBadge item={item} />
                       </div>
+                      <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Icon name="calendar" className="h-3.5 w-3.5 shrink-0" />
+                          {slotDateFormat(item.slotDate)}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <Icon name="clock" className="h-3.5 w-3.5 shrink-0" />
+                          {item.slotTime}
+                        </span>
+                        <span className="inline-flex items-center rounded-full border border-line bg-surface-2 px-2.5 py-0.5 text-[11px] font-semibold text-ink tabular-nums">
+                          {currency}
+                          {item.amount}
+                        </span>
+                      </p>
+                      {(age !== null || patient.email) && (
+                        <p className="mt-1 truncate text-xs text-muted">
+                          {age !== null && Number.isFinite(age) ? `${age} yrs` : null}
+                          {age !== null && Number.isFinite(age) && patient.email ? " · " : null}
+                          {patient.email}
+                        </p>
+                      )}
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 flex-wrap items-center gap-2 lg:justify-end">
-                    {!item.cancelled && !item.isCompleted && (
+                  <div className="flex shrink-0 flex-wrap items-center gap-2 xl:justify-end">
+                    {isOpen && (
                       <>
                         <button
                           type="button"
                           disabled={busy}
                           onClick={() => startCall(item._id)}
-                          className="btn-primary px-4 py-2 text-xs"
+                          className="btn-primary btn-sm"
                         >
+                          <Icon name="video" className="h-3.5 w-3.5" />
                           {busy ? "Starting…" : "Start video call"}
                         </button>
                         <button
                           type="button"
                           disabled={busy}
                           onClick={() => runAction(item._id, completeAppointment)}
-                          className="btn-secondary px-4 py-2 text-xs"
+                          className="btn-secondary btn-sm"
                         >
+                          <Icon name="check" className="h-3.5 w-3.5" />
                           Mark completed
                         </button>
                         <button
@@ -224,8 +347,9 @@ const DoctorAppointments = () => {
                               runAction(item._id, cancelAppointment);
                             }
                           }}
-                          className="inline-flex items-center justify-center rounded-full border border-red-200 bg-white px-4 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 disabled:opacity-60"
+                          className="btn-danger"
                         >
+                          <Icon name="circle-x" className="h-3.5 w-3.5" />
                           Cancel
                         </button>
                       </>
@@ -233,30 +357,44 @@ const DoctorAppointments = () => {
                     <button
                       type="button"
                       onClick={() => loadHistory(item._id)}
-                      aria-expanded={openHistory === item._id}
-                      className="btn-secondary px-4 py-2 text-xs"
+                      aria-expanded={historyOpen}
+                      className="btn-ghost btn-sm"
                     >
-                      {openHistory === item._id ? "Hide call history" : "Call history"}
+                      <Icon name="history" className="h-3.5 w-3.5" />
+                      {historyOpen ? "Hide call history" : "Call history"}
                     </button>
                   </div>
                 </div>
 
-                {openHistory === item._id && (
-                  <div className="border-t border-line bg-surface px-4 py-4 sm:px-5">
-                    <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">Call history</h2>
+                {historyOpen && (
+                  <div className="border-t border-line bg-surface-2/50 px-4 py-4 sm:px-5">
+                    <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Call history</h2>
                     {history.length === 0 ? (
-                      <p className="mt-2 text-xs text-muted">No calls recorded for this appointment.</p>
+                      <p className="mt-2 text-xs leading-5 text-muted">
+                        No calls recorded for this appointment.
+                      </p>
                     ) : (
-                      <ul className="mt-2 flex flex-col gap-2">
+                      <ul className="mt-2.5 flex flex-col gap-2">
                         {history.map((call, index) => (
-                          <li key={`${call.startedAt}-${index}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white px-3 py-2.5">
-                            <div>
-                              <p className="text-xs font-medium text-ink">{new Date(call.startedAt).toLocaleString()}</p>
-                              <p className="mt-0.5 text-[11px] text-muted">Initiated by {call.initiatedBy}</p>
+                          <li
+                            key={`${call.startedAt}-${index}`}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-3.5 py-2.5"
+                          >
+                            <div className="flex min-w-0 items-center gap-3">
+                              <span
+                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-700"
+                                aria-hidden="true"
+                              >
+                                <Icon name="video" className="h-4 w-4" />
+                              </span>
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-medium text-ink">
+                                  {new Date(call.startedAt).toLocaleString()}
+                                </p>
+                                <p className="mt-0.5 text-[11px] text-muted">Initiated by {call.initiatedBy}</p>
+                              </div>
                             </div>
-                            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-                              {fmtDuration(call.duration)}
-                            </span>
+                            <span className="badge badge-success tabular-nums">{fmtDuration(call.duration)}</span>
                           </li>
                         ))}
                       </ul>

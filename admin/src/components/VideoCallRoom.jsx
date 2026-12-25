@@ -121,39 +121,51 @@ const VideoCallRoom = ({ tokenData, role, backendUrl, authToken, onEnd }) => {
 
   if (error) {
     return (
-      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-ink px-6 text-center">
-        <h1 className="text-xl font-semibold text-white">Video call unavailable</h1>
-        <p className="max-w-sm text-sm text-slate-300">{error}</p>
-        <button
-          type="button"
-          onClick={() => onEnd?.({ duration: 0 })}
-          className="rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-ink"
-        >
-          Back to appointments
-        </button>
+      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#060a0a] px-6 text-center">
+        <div className="w-full max-w-sm rounded-[1.75rem] border border-white/10 bg-white/[0.04] px-7 py-9 shadow-2xl">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-rose-400/25 bg-rose-400/10 text-rose-300" aria-hidden="true">
+            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m22 8-6 4 6 4V8Z" />
+              <rect width="14" height="12" x="2" y="6" rx="2" />
+              <path d="m2 2 20 20" />
+            </svg>
+          </span>
+          <h1 className="mt-5 font-display text-2xl font-medium tracking-tight text-white">Video call unavailable</h1>
+          <p className="mt-2 text-sm leading-6 text-white/60">{error}</p>
+          <button
+            type="button"
+            onClick={() => onEnd?.({ duration: 0 })}
+            className="mt-6 inline-flex items-center justify-center rounded-full bg-white px-6 py-2.5 text-sm font-semibold text-[#0b1a18] transition-transform hover:-translate-y-0.5 active:scale-[0.98]"
+          >
+            Back to appointments
+          </button>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-[#0a0a0f]">
-      <div className="flex shrink-0 items-center justify-between border-b border-white/10 bg-[#111118] px-5 py-3">
-        <div className="flex items-center gap-3">
-          <span className="text-base font-bold text-white">CareOS</span>
-          <span className="h-5 w-px bg-white/20" />
-          <span className="text-xs text-white/60">Video consultation</span>
+    <div className="fixed inset-0 z-50 flex flex-col bg-[#060a0a]">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#0b1211] px-4 py-3 sm:px-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#5fd8c4] text-[#04120f]" aria-hidden="true">
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M2.5 12.5h3.8l2.1-6.2 3.4 11.6 2.5-8.1 1.4 2.7h5.8" />
+            </svg>
+          </span>
+          <span className="truncate text-sm font-semibold tracking-tight text-white">CareOS <span className="hidden font-normal text-white/50 sm:inline">· Video consultation</span></span>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-2">
           {callActive && (
-            <div className="flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-3 py-1">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-              <span className="text-xs font-bold text-emerald-300">{fmtDuration(elapsed)}</span>
+            <div className="flex items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1.5">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" />
+              <span className="font-mono text-xs font-semibold tabular-nums text-emerald-300">{fmtDuration(elapsed)}</span>
             </div>
           )}
           <div
-            className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+            className={`rounded-full border px-3 py-1.5 text-[11px] font-semibold ${
               callActive
-                ? "border-sky-500/30 bg-sky-500/15 text-sky-300"
+                ? "border-sky-400/25 bg-sky-400/10 text-sky-300"
                 : "border-white/10 bg-white/5 text-white/60"
             }`}
           >
@@ -162,16 +174,16 @@ const VideoCallRoom = ({ tokenData, role, backendUrl, authToken, onEnd }) => {
         </div>
       </div>
 
-      <div ref={containerRef} className="flex-1 overflow-hidden" />
+      <div ref={containerRef} className="video-stage flex-1 overflow-hidden" />
 
-      <div className="flex shrink-0 items-center justify-between border-t border-white/10 bg-[#111118] px-5 py-2">
-        <span className="text-xs text-white/50">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-[#0b1211] px-4 py-2.5 sm:px-5">
+        <span className="truncate text-xs text-white/60">
           {role === "patient"
             ? `Consulting with Dr. ${tokenData?.docName || "—"}`
             : `Patient: ${tokenData?.patientName || "—"}`}
         </span>
-        <span className="flex items-center gap-1.5 text-xs text-white/40">
-          <svg className="h-3 w-3 text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <span className="flex items-center gap-1.5 text-[11px] text-white/45">
+          <svg className="h-3.5 w-3.5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" strokeLinejoin="round" />
           </svg>
           Encrypted in transit

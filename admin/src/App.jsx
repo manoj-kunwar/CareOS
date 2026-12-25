@@ -20,18 +20,18 @@ const DoctorAppointments = lazy(() => import("./pages/Doctor/DoctorAppointments"
 const DoctorProfile = lazy(() => import("./pages/Doctor/DoctorProfile"));
 
 const Fallback = () => (
-  <div role="status" aria-live="polite" className="flex min-h-[50vh] items-center justify-center">
-    <span className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+  <div role="status" aria-live="polite" className="flex min-h-[60vh] flex-col items-center justify-center gap-3">
+    <span className="h-9 w-9 animate-spin rounded-full border-[3px] border-primary/25 border-t-primary" aria-hidden="true" />
     <span className="sr-only">Loading…</span>
   </div>
 );
 
 const Shell = ({ children }) => (
-  <div className="min-h-screen bg-surface">
+  <div className="min-h-screen bg-canvas">
     <Navbar />
     <div className="flex items-start">
       <Sidebar />
-      <main className="min-w-0 flex-1 p-4 sm:p-6">
+      <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         <Suspense fallback={<Fallback />}>{children}</Suspense>
       </main>
     </div>
@@ -44,7 +44,7 @@ const App = () => {
 
   return (
     <>
-      <ToastContainer position="top-right" autoClose={3500} closeOnClick pauseOnHover />
+      <ToastContainer position="top-right" autoClose={3500} closeOnClick pauseOnHover theme="light" />
 
       {aToken ? (
         <Shell>

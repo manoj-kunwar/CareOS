@@ -1,4 +1,5 @@
 import { usePageMeta } from "../hooks/usePageMeta";
+import LegalLayout from "../components/LegalLayout";
 
 const LAST_UPDATED = "1 December 2026";
 
@@ -83,50 +84,7 @@ const PrivacyPolicy = () => {
     path: "/privacy-policy",
   });
 
-  return (
-    <div className="bg-surface py-10 sm:py-14">
-      <div className="container-page max-w-3xl">
-        <header>
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Legal</p>
-          <h1 className="mt-3 text-3xl font-bold tracking-tight text-ink sm:text-4xl">Privacy policy</h1>
-          <p className="mt-2 text-sm text-muted">Last updated: {LAST_UPDATED}</p>
-        </header>
-
-        <div className="card mt-8 p-6 sm:p-8">
-          <nav aria-label="On this page" className="mb-8 rounded-xl border border-line bg-surface p-4">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted">On this page</p>
-            <ol className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
-              {sections.map((section, index) => (
-                <li key={section.id}>
-                  <a href={`#${section.id}`} className="text-primary hover:text-primary-700">
-                    {index + 1}. {section.title}
-                  </a>
-                </li>
-              ))}
-            </ol>
-          </nav>
-
-          <div className="flex flex-col gap-8">
-            {sections.map((section, index) => (
-              <section key={section.id} id={section.id} aria-labelledby={`${section.id}-heading`} className="scroll-mt-28">
-                <h2 id={`${section.id}-heading`} className="text-xl font-semibold text-ink">
-                  {index + 1}. {section.title}
-                </h2>
-                {section.body?.map((paragraph) => (
-                  <p key={paragraph} className="mt-3 text-sm leading-7 text-muted">{paragraph}</p>
-                ))}
-                {section.items && (
-                  <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-7 text-muted">
-                    {section.items.map((item) => <li key={item}>{item}</li>)}
-                  </ul>
-                )}
-              </section>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+  return <LegalLayout title="Privacy policy" lastUpdated={LAST_UPDATED} sections={sections} />;
 };
 
 export default PrivacyPolicy;
