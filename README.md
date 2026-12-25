@@ -70,7 +70,7 @@ The system is split into three decoupled apps sharing one Express REST API:
 | **Frontend & Admin** | React 19, Vite, React Router, Tailwind CSS (shared design tokens), Axios, react-toastify, Recharts, ZegoCloud UIKit Prebuilt |
 | **Backend** | Node.js, Express, REST APIs |
 | **Database** | MongoDB, Mongoose |
-| **Auth & Security** | JWT (role-scoped tokens — `authUser`, `authDoctor`, `authAdmin`), bcrypt, CORS middleware, payload validation |
+| **Auth & Security** | JWT (role-scoped tokens — `authUser`, `authDoctor`, `authAdmin`), bcrypt, CORS allowlist, Helmet security headers, per-endpoint rate limiting, payload validation |
 | **Media & Real-time** | Multer, Cloudinary, ZegoCloud WebRTC |
 | **Testing** | Node `node:test` + Supertest + `mongodb-memory-server` (API), Vitest + Testing Library (both React apps) |
 | **Deployment** | Vercel (web apps), Render (API), MongoDB Atlas |
@@ -111,17 +111,18 @@ CareOS/
 └── backend/                 # Express + MongoDB REST API
     ├── routes/              # userRouter, doctorRoute, adminRoute, videoRoute, reviewsRoute, contactRoutes
     ├── controllers/         # Business logic for each resource
-    ├── middlewares/         # auth (role-scoped tokens), identify, multer, cors
+    ├── middlewares/         # auth (role-scoped tokens), identify, multer, cors, rateLimit, securityHeaders
     ├── models/              # User, Doctor, Appointment, Review, Message
-    ├── utils/               # http helpers, slot logic, ZEGO Token04 signer
+    ├── utils/               # http helpers, slot logic, ZEGO Token04 signer, logger, redaction
     ├── tests/               # node:test + Supertest suites
-    └── config/              # MongoDB, Cloudinary connections
+    └── config/              # env validation, MongoDB (retry + readiness), Cloudinary connections
 ```
 
 ### API Reference
 
 | Prefix | Endpoints |
 |---|---|
+| `/api/health` | `GET` readiness probe (200 only when MongoDB answers; 503 JSON otherwise) |
 | `/api/user` | `register`, `login`, `get-profile`, `update-profile`, `book-appointment`, `appointments`, `cancel-appointment` |
 | `/api/doctor` | `list`, `:id/slots`, `login`, `appointments`, `complete-appointment`, `cancel-appointment`, `dashboard`, `profile`, `update-profile`, `upload-image` |
 | `/api/admin` | `add-doctor`, `login`, `all-doctors`, `change-availability`, `appointments`, `cancel-appointment`, `complete-appointment`, `dashboard` |
@@ -134,7 +135,7 @@ CareOS/
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Node.js 18+
+- Node.js 20.19+ (required by Mongoose 9 / the MongoDB Node driver)
 - MongoDB (local or [MongoDB Atlas](https://www.mongodb.com/atlas))
 - Free Cloudinary account and ZegoCloud project (App ID + Server Secret)
 
@@ -177,6 +178,9 @@ ZEGO_SERVER_SECRET=your-32-character-server-secret
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Yes | Credentials for the admin panel. |
 | `CLOUDINARY_*` | For uploads | Doctor/patient photos are stored in Cloudinary. |
 | `ZEGO_APP_ID` / `ZEGO_SERVER_SECRET` | For video calls | `ZEGO_SERVER_SECRET` is exactly 32 characters and stays server-side; room tokens are signed with ZEGO Token04. |
+| `RATE_LIMIT_*` | No | Optional overrides for the per-endpoint rate limits (see [Security](#-security--operations)). |
+
+Environment variables are validated at startup. Missing required variables, placeholder values, a malformed `MONGODB_URI` or an invalid `PORT` abort the boot with a clear log line naming the variable (values and secrets are never printed). MongoDB connection attempts, Cloudinary configuration and optional video configuration are logged with timestamps so Render deploy logs show exactly where startup stopped. `GET /api/health` returns `503` JSON when MongoDB is unreachable and only reports `200 ok` when a database ping succeeds.
 
 Start the API:
 ```bash
@@ -225,12 +229,49 @@ npm run dev
 ## ⚙️ Engineering Highlights
 
 - **Role-based access control without server-side sessions** — every request carries a signed JWT; composable middleware (`authUser`, `authDoctor`, `authAdmin`) verifies the token and role before any controller runs. Admin tokens are validated against the configured admin identity.
+- **Defence in depth** — Helmet security headers on the API, security headers + strict CSP on both Vercel apps, an explicit CORS allowlist, and IP-based rate limits on registration, logins, contact and review submissions.
 - **Server-signed video tokens** — ZEGO Token04 credentials are signed on the server with `ZEGO_SERVER_SECRET`; the browser only ever receives the short-lived room token.
 - **Atomic slot booking** — bookings use a `$ne` guard on the doctor's `slots_booked` map and return `409` on conflicts, so two patients can never hold the same slot.
 - **Single-round-trip appointment queries** — MongoDB aggregation pipelines join doctor and appointment data instead of N+1 lookups.
 - **Modular service boundaries** — Cloudinary, ZegoCloud and auth logic live in small utilities (`utils/`, `middlewares/`) instead of controllers.
 - **Decoupled frontends** — patient app and admin/doctor dashboard deploy independently against the same API and share the same design tokens.
 - **Accessible, SEO-ready UI** — semantic landmarks, one `h1` per page, labelled forms, skip link, per-route titles/descriptions/canonical/OG tags, `robots.txt` and `sitemap.xml`.
+
+---
+
+## 🔐 Security & Operations
+
+### Rate limiting
+
+IP-based limits are applied per endpoint (not one shared bucket), so hitting one limit never locks a user out of unrelated routes. Responses use standard `RateLimit` headers, `Retry-After` and a JSON body `{ "success": false, "message": "...", "retryAfter": <seconds> }` with HTTP `429`.
+
+| Scope | Default limit | Window | Environment overrides |
+|---|---|---|---|
+| `POST /api/user/register` | 10 | 1 hour | `RATE_LIMIT_REGISTER_MAX`, `RATE_LIMIT_REGISTER_WINDOW_MS` |
+| `POST /api/user/login` | 20 | 15 minutes | `RATE_LIMIT_PATIENT_LOGIN_MAX`, `RATE_LIMIT_PATIENT_LOGIN_WINDOW_MS` |
+| `POST /api/doctor/login` | 20 | 15 minutes | `RATE_LIMIT_DOCTOR_LOGIN_MAX`, `RATE_LIMIT_DOCTOR_LOGIN_WINDOW_MS` |
+| `POST /api/admin/login` | 10 | 15 minutes | `RATE_LIMIT_ADMIN_LOGIN_MAX`, `RATE_LIMIT_ADMIN_LOGIN_WINDOW_MS` |
+| `POST /api/contact/send` | 5 | 15 minutes | `RATE_LIMIT_CONTACT_MAX`, `RATE_LIMIT_CONTACT_WINDOW_MS` |
+| `POST /api/reviews/add` | 10 | 1 hour | `RATE_LIMIT_REVIEW_MAX`, `RATE_LIMIT_REVIEW_WINDOW_MS` |
+| All `/api/*` except `/api/health` | 1000 | 15 minutes | `RATE_LIMIT_GLOBAL_MAX`, `RATE_LIMIT_GLOBAL_WINDOW_MS` |
+
+The service trusts exactly one proxy hop (`trust proxy = 1`) so `req.ip` is the client IP Render sees in `X-Forwarded-For` and clients cannot spoof it. There are no password reset/change endpoints in CareOS, so no password-specific limiter is needed. The default in-memory store is per process and matches Render's single instance; if the API is ever scaled horizontally, pass a shared store (e.g. `rate-limit-redis`) to `createRateLimiter`.
+
+### Security headers
+
+- **API (Helmet):** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Strict-Transport-Security`, `Referrer-Policy: no-referrer`, `Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`, `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()`, plus Helmet defaults such as COOP and `X-DNS-Prefetch-Control`.
+- **Vercel apps (`frontend/vercel.json`, `admin/vercel.json`):** the same baseline headers with a CSP that allows only the app's own assets, the Render API, Cloudinary images and ZEGO signalling/media (`*.zegocloud.com`, `*.zego.im`, `*.coolbcloud.com`). `camera=(self)` and `microphone=(self)` keep video consultations working. If the API URL changes, update `connect-src` in both `vercel.json` files together with `.env.production`.
+- The Vercel CSP intentionally allows `'unsafe-eval'` and the SHA-256 hash of ZEGO UIKit's inline logging bootstrap script (required by the ZEGO SDK). If the ZEGO SDK is upgraded, re-check the browser console for CSP messages and refresh the hash if the SDK's inline script changed.
+
+### Render deployment checklist
+
+1. **Root Directory:** `backend` · **Build Command:** `npm ci` (or `npm install`) · **Start Command:** `npm start` · **Health Check Path:** `/api/health`.
+2. **Runtime:** Node.js 20.19 or newer (Render's current Node 22 LTS is fine). `PORT` is provided by Render; do not hardcode it.
+3. **Required environment variables:** `NODE_ENV=production`, `MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`. Optional but needed for full functionality: `CLOUDINARY_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_SECRET_KEY`, `ZEGO_APP_ID`, `ZEGO_SERVER_SECRET`, `CLIENT_URLS` (defaults already allow both Vercel origins and localhost).
+4. Open the service's **Logs** after a deploy: startup logs list every variable as `set`/`missing`, the MongoDB host (credentials removed), each connection attempt, Cloudinary/ZEGO status, the listening port, and a final `CareOS API listening on 0.0.0.0:<port>` line. A crash before that line names the failing configuration variable or the MongoDB connection error.
+5. Verify with `curl -i https://careos-ljoq.onrender.com/api/health` — a healthy service returns `200` with `"status":"ok"` and `"checks":{"database":{"status":"up"}}`.
+
+See [`docs/FINAL_PRODUCTION_VERIFICATION.md`](docs/FINAL_PRODUCTION_VERIFICATION.md) for the latest production verification results, security regression coverage and remaining owner actions.
 
 ---
 

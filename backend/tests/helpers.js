@@ -14,9 +14,26 @@ export const TEST_ENV = {
   ZEGO_SERVER_SECRET: "0123456789abcdef0123456789abcdef", // exactly 32 chars
 };
 
+const RATE_LIMIT_SCOPES = ["GLOBAL", "REGISTER", "PATIENT_LOGIN", "DOCTOR_LOGIN", "ADMIN_LOGIN", "CONTACT", "REVIEW"];
+
+/**
+ * Rate limits stay effectively disabled for functional suites so they do not
+ * trip when exercising many requests. A test file can set its own low
+ * RATE_LIMIT_* values before calling setup() — existing values are preserved.
+ */
+const applyTestRateLimitDefaults = () => {
+  for (const scope of RATE_LIMIT_SCOPES) {
+    for (const suffix of ["MAX", "WINDOW_MS"]) {
+      const name = `RATE_LIMIT_${scope}_${suffix}`;
+      if (process.env[name] === undefined) process.env[name] = "1000000";
+    }
+  }
+};
+
 /** Boot an isolated in-memory database and load the Express app. */
 export const setup = async () => {
   Object.assign(process.env, TEST_ENV, { NODE_ENV: "test" });
+  applyTestRateLimitDefaults();
   mongo = await MongoMemoryServer.create();
   await mongoose.connect(mongo.getUri());
   app = (await import("../app.js")).default;
