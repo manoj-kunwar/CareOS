@@ -279,7 +279,7 @@ See [`docs/FINAL_PRODUCTION_VERIFICATION.md`](docs/FINAL_PRODUCTION_VERIFICATION
 
 | App | Lint | Tests | Production build |
 |---|---|---|---|
-| `backend/` | — | `npm test` → **55 passing** (19 suites) | `npm start` |
+| `backend/` | — | `npm test` → **92 passing** (30 suites) | `npm start` |
 | `frontend/` | `npm run lint` | `npm test` → **14 passing** (4 files) | `npm run build` |
 | `admin/` | `npm run lint` | `npm test` → **11 passing** (3 files) | `npm run build` |
 
@@ -294,7 +294,7 @@ cd frontend && npm run lint && npm test && npm run build
 cd admin && npm run lint && npm test && npm run build
 ```
 
-Backend tests cover auth/RBAC, appointment booking conflicts and cancellation, reviews moderation, contact authorization, video token issuance and dashboard stats. Frontend tests cover page metadata, slot-date formatting, login validation and review submission; admin tests cover login per role, message replies/deletion and formatting helpers.
+Backend tests cover auth/RBAC, appointment booking conflicts and cancellation, reviews moderation, contact authorization, video token issuance and dashboard stats, plus the production hardening suite: security headers, CORS allowlist enforcement, invalid/expired/wrong-role JWTs, cross-patient access, per-endpoint rate limits (within limit, 429 format, `Retry-After`, independent buckets), environment validation, secret redaction, readiness semantics and a real `server.js` boot → ready → database-outage → graceful-shutdown test. Frontend tests cover page metadata, slot-date formatting, login validation and review submission; admin tests cover login per role, message replies/deletion and formatting helpers.
 
 ---
 
