@@ -5,6 +5,8 @@ node_modules/
 .env
 .env.*
 !.env.example
+# Public build-time defaults (no secrets) so Vercel builds always target the right API
+!.env.production
 
 # Build output
 dist/

@@ -197,6 +197,8 @@ VITE_SITE_URL=https://doctor-and-patient.vercel.app
 ```
 `VITE_SITE_URL` is optional and only controls the canonical / Open Graph URLs.
 
+Both Vite apps commit a public `.env.production` with the live API URL, so a Vercel build works even if dashboard environment variables are not set (dashboard variables take precedence). Each app also ships a `vercel.json` with SPA rewrites so deep links such as `/doctors` and `/admin-dashboard` resolve to `index.html` instead of returning a 404.
+
 ```bash
 npm run dev
 # → http://localhost:5173
