@@ -90,8 +90,12 @@ export const createApp = ({ healthCheck = databaseHealth, limiters = createRateL
     if (error?.type === "entity.parse.failed") {
       return res.status(400).json({ success: false, message: "Invalid JSON body" });
     }
-    if (error?.code === "LIMIT_FILE_SIZE") {
-      return res.status(413).json({ success: false, message: "Image must be 5MB or smaller" });
+    if (error?.name === "MulterError" || error?.code?.startsWith?.("LIMIT_")) {
+      if (error.code === "LIMIT_FILE_SIZE") {
+        return res.status(413).json({ success: false, message: "Image must be 5MB or smaller" });
+      }
+      // Wrong field name, too many files, etc. are client errors, not 500s.
+      return res.status(400).json({ success: false, message: "Invalid file upload" });
     }
     if (error?.message?.includes("Not allowed by CORS")) {
       return res.status(403).json({ success: false, message: "Origin not allowed" });

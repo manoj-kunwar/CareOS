@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "crypto";
 import validator from "validator";
 import bcrypt from "bcrypt";
 import { v2 as cloudinary } from "cloudinary";
@@ -10,9 +11,18 @@ import { ok, fail, notFound, errorMessage } from "../utils/http.js";
 import {
   buildMonthlyStats,
   latestFirst,
-  releaseSlot,
   summariseAppointments,
 } from "../utils/slots.js";
+import { releaseBookedSlot } from "../utils/slotReservations.js";
+
+const MAX_PASSWORD_BYTES = 72;
+
+/** Constant-time string comparison that does not leak input length. */
+const safeEqual = (left, right) =>
+  timingSafeEqual(
+    createHash("sha256").update(String(left)).digest(),
+    createHash("sha256").update(String(right)).digest()
+  );
 
 // ─── Add doctor ────────────────────────────────────────────────────────────────
 export const addDoctor = async (req, res) => {
@@ -31,6 +41,9 @@ export const addDoctor = async (req, res) => {
     }
     if (String(password).length < 8) {
       return fail(res, "Password must be at least 8 characters");
+    }
+    if (Buffer.byteLength(String(password), "utf8") > MAX_PASSWORD_BYTES) {
+      return fail(res, `Password must be ${MAX_PASSWORD_BYTES} bytes or fewer`);
     }
     if (!Number.isFinite(Number(fees)) || Number(fees) < 0) {
       return fail(res, "Enter a valid consultation fee");
@@ -71,6 +84,9 @@ export const addDoctor = async (req, res) => {
 
     return ok(res, { message: "Doctor added" });
   } catch (error) {
+    if (error?.code === 11000) {
+      return fail(res, "A doctor with this email already exists", 409);
+    }
     return fail(res, errorMessage(error, "Could not add the doctor"));
   } finally {
     removeTempFile(req.file?.path);
@@ -84,8 +100,13 @@ export const loginAdmin = async (req, res) => {
     if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD || !process.env.JWT_SECRET) {
       return fail(res, "Admin login is not configured on the server", 503);
     }
-    if (email === process.env.ADMIN_EMAIL && password === process.env.ADMIN_PASSWORD) {
-      const token = signToken({ email, role: "admin" }, "24h");
+    const cleanEmail = String(email || "").trim().toLowerCase();
+    const expectedEmail = String(process.env.ADMIN_EMAIL).trim().toLowerCase();
+    // Evaluate both comparisons so timing does not reveal which one failed.
+    const emailOk = safeEqual(cleanEmail, expectedEmail);
+    const passwordOk = safeEqual(String(password || ""), String(process.env.ADMIN_PASSWORD));
+    if (emailOk && passwordOk) {
+      const token = signToken({ email: expectedEmail, role: "admin" }, "24h");
       return ok(res, { token });
     }
     return fail(res, "Invalid email or password", 401);
@@ -126,11 +147,7 @@ export const appointmentCancel = async (req, res) => {
     appointment.cancelled = true;
     await appointment.save();
 
-    const doctor = await doctorModel.findById(appointment.docId).select("slots_booked");
-    if (doctor) {
-      const slots_booked = releaseSlot(doctor.slots_booked, appointment.slotDate, appointment.slotTime);
-      await doctorModel.findByIdAndUpdate(appointment.docId, { slots_booked });
-    }
+    await releaseBookedSlot(appointment.docId, appointment.slotDate, appointment.slotTime);
 
     return ok(res, { message: "Appointment cancelled" });
   } catch (error) {

@@ -8,9 +8,9 @@ import { ok, fail, notFound, errorMessage } from "../utils/http.js";
 import {
   buildMonthlyStats,
   latestFirst,
-  releaseSlot,
   summariseAppointments,
 } from "../utils/slots.js";
+import { releaseBookedSlot } from "../utils/slotReservations.js";
 
 // ─── Change availability (admin) ───────────────────────────────────────────────
 export const changeAvailability = async (req, res) => {
@@ -118,11 +118,7 @@ export const appointmentCancel = async (req, res) => {
     appointment.cancelled = true;
     await appointment.save();
 
-    const doctor = await doctorModel.findById(req.docId).select("slots_booked");
-    if (doctor) {
-      const slots_booked = releaseSlot(doctor.slots_booked, appointment.slotDate, appointment.slotTime);
-      await doctorModel.findByIdAndUpdate(req.docId, { slots_booked });
-    }
+    await releaseBookedSlot(appointment.docId, appointment.slotDate, appointment.slotTime);
 
     return ok(res, { message: "Appointment cancelled" });
   } catch (error) {
@@ -196,8 +192,12 @@ export const updateDoctorProfile = async (req, res) => {
       experience: String(experience || "").trim(),
       licenceNo: String(licenceNo || "").trim(),
       fees: Number(fees),
-      available: available === true || available === "true",
     };
+    // Only touch availability when the caller actually sent it; omitting the
+    // field must not silently disable the doctor.
+    if (available !== undefined) {
+      updateData.available = available === true || available === "true";
+    }
     if (parsedAddress) {
       updateData.address = {
         line1: String(parsedAddress.line1 || "").slice(0, 160),
@@ -210,8 +210,14 @@ export const updateDoctorProfile = async (req, res) => {
     if (!Number.isFinite(updateData.fees) || updateData.fees < 0) {
       return fail(res, "Enter a valid consultation fee");
     }
-    // Only accept a new image URL that this backend's Cloudinary account produced.
-    if (typeof image === "string" && /^https:\/\/res\.cloudinary\.com\//.test(image)) {
+    // Only accept new images hosted on Cloudinary's image/upload path, and
+    // only from the cloud configured for this deployment when one is set.
+    const cloudName = String(process.env.CLOUDINARY_NAME || "").trim().toLowerCase();
+    const imageMatch =
+      typeof image === "string"
+        ? /^https:\/\/res\.cloudinary\.com\/([a-z0-9-]+)\/image\/upload\/\S+$/i.exec(image)
+        : null;
+    if (imageMatch && (!cloudName || imageMatch[1].toLowerCase() === cloudName)) {
       updateData.image = image;
     }
 

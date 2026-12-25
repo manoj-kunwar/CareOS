@@ -1,16 +1,26 @@
 import mongoose from "mongoose";
 import reviewModel from "../models/reviewModel.js";
 import doctorModel from "../models/doctorModel.js";
+import userModel from "../models/userModel.js";
 import { ok, fail, notFound, forbidden, errorMessage } from "../utils/http.js";
 
-/** Recalculate a doctor's average rating from visible reviews. */
+const DUPLICATE_REVIEW_MESSAGE =
+  "You have already reviewed this doctor. Edit your existing review instead.";
+
+/** Recalculate a doctor's average rating from visible reviews in the database. */
 const syncDoctorRating = async (doctorId) => {
-  const reviews = await reviewModel.find({ doctorId, isVisible: true }).select("rating");
-  const total = reviews.length;
-  const avg = total
-    ? Number((reviews.reduce((sum, review) => sum + review.rating, 0) / total).toFixed(1))
-    : 0;
-  await doctorModel.findByIdAndUpdate(doctorId, { averageRating: avg, totalReviews: total });
+  const [stats] = await reviewModel.aggregate([
+    {
+      $match: {
+        doctorId: new mongoose.Types.ObjectId(String(doctorId)),
+        isVisible: true,
+      },
+    },
+    { $group: { _id: null, total: { $sum: 1 }, average: { $avg: "$rating" } } },
+  ]);
+  const totalReviews = stats?.total || 0;
+  const averageRating = totalReviews ? Number(stats.average.toFixed(1)) : 0;
+  await doctorModel.findByIdAndUpdate(doctorId, { averageRating, totalReviews });
 };
 
 const validateRating = (rating) => {
@@ -21,7 +31,7 @@ const validateRating = (rating) => {
 // ─── Patient: add review ───────────────────────────────────────────────────────
 export const addReview = async (req, res) => {
   try {
-    const { doctorId, rating, comment, patientName } = req.body;
+    const { doctorId, rating, comment } = req.body;
     const patientId = req.userId;
 
     if (!doctorId || !rating || !String(comment || "").trim()) {
@@ -37,18 +47,28 @@ export const addReview = async (req, res) => {
     if (cleanComment.length > 1000) return fail(res, "Comment must be 1000 characters or fewer");
 
     const existing = await reviewModel.findOne({ doctorId, patientId });
-    if (existing) return fail(res, "You have already reviewed this doctor. Edit your existing review instead.", 409);
+    if (existing) return fail(res, DUPLICATE_REVIEW_MESSAGE, 409);
 
+    // The author's name comes from the signed-in account, never the body, so a
+    // patient cannot publish a review under someone else's name.
+    const patient = await userModel.findById(patientId).select("name image");
+    if (!patient) return notFound(res, "Patient not found");
+
+    // Make sure the unique (doctorId, patientId) index exists before inserting
+    // so simultaneous submissions cannot both create a review.
+    await reviewModel.init();
     const review = await reviewModel.create({
       doctorId,
       patientId,
-      patientName: String(patientName || "Patient").trim().slice(0, 80) || "Patient",
+      patientName: String(patient.name || "Patient").trim().slice(0, 80) || "Patient",
+      patientImage: patient.image || "",
       rating: cleanRating,
       comment: cleanComment,
     });
     await syncDoctorRating(doctorId);
     return ok(res, { message: "Review added", review });
   } catch (error) {
+    if (error?.code === 11000) return fail(res, DUPLICATE_REVIEW_MESSAGE, 409);
     return fail(res, errorMessage(error, "Could not add the review"));
   }
 };

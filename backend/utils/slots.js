@@ -4,7 +4,35 @@
  */
 
 export const SLOT_DATE_PATTERN = /^\d{1,2}_\d{1,2}_\d{4}$/;
-export const SLOT_TIME_PATTERN = /^\d{1,2}:\d{2}\s?[AP]M$/i;
+// 1- or 2-digit hour, 2-digit minutes, then AM/PM in any case. The space
+// between the time and the meridiem is optional and may be a Unicode space
+// (some ICU locales emit U+202F or U+00A0 before "AM"/"PM").
+export const SLOT_TIME_PATTERN = /^(0?[1-9]|1[0-2]):([0-5]\d)[\s\u00a0\u202f]*([AaPp][Mm])$/;
+
+/**
+ * Normalise a slot time to the canonical "H:MM AM/PM" form (e.g. "7:30 PM",
+ * "10:00 AM"). Returns null when the value is not a real clock time.
+ */
+export const normaliseSlotTime = (slotTime) => {
+  if (typeof slotTime !== "string") return null;
+  const match = SLOT_TIME_PATTERN.exec(slotTime.trim());
+  if (!match) return null;
+  return `${Number(match[1])}:${match[2]} ${match[3].toUpperCase()}`;
+};
+
+/**
+ * Case-insensitive pattern that matches a slot time and every legacy variant
+ * of the same clock time (zero-padded hour, any case, optional/Unicode space).
+ * Used to keep already-stored bookings from being double-booked after the
+ * canonical format was introduced. Returns null for invalid times.
+ */
+export const slotTimePattern = (slotTime) => {
+  const canonical = normaliseSlotTime(slotTime);
+  if (!canonical) return null;
+  const [clock, meridiem] = canonical.split(" ");
+  const [hour, minutes] = clock.split(":");
+  return new RegExp(`^0?${hour}:${minutes}[ \u00a0\u202f]*${meridiem}$`, "i");
+};
 
 /** Convert a "d_m_yyyy" slot date into a local Date (or null when malformed). */
 export const parseSlotDate = (slotDate) => {

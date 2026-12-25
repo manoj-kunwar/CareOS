@@ -5,6 +5,7 @@ import { ok, fail, notFound, forbidden, errorMessage } from "../utils/http.js";
 import { generateToken04 } from "../utils/zegoToken.js";
 
 const TOKEN_TTL_SECONDS = 60 * 60; // one hour per consultation session
+const MAX_CALL_HISTORY = 50; // keep the array bounded on long-lived appointments
 
 /** Build a short-lived, room-scoped ZEGO token on the server. */
 const buildKitToken = ({ roomId, userId, userName }) => {
@@ -28,6 +29,13 @@ const zegoConfigured = () =>
   Boolean(process.env.ZEGO_APP_ID && process.env.ZEGO_SERVER_SECRET);
 
 const isAdmin = (req) => req.identity?.role === "admin" || Boolean(req.adminEmail);
+
+/** Patients and doctors can only attribute calls to their own role. */
+const actorFromRequest = (req, claimed) => {
+  if (req.identity?.role === "doctor") return "doctor";
+  if (req.identity?.role === "user") return "patient";
+  return claimed === "doctor" ? "doctor" : "patient";
+};
 
 /** Only the patient, the doctor or an admin linked to the appointment may see it. */
 const canAccessAppointment = (req, appointment) => {
@@ -107,21 +115,43 @@ export const getDoctorVideoToken = async (req, res) => {
 export const logCallHistory = async (req, res) => {
   try {
     const { appointmentId, duration, startedAt, endedAt, initiatedBy } = req.body;
+    if (!appointmentId) return fail(res, "Appointment id is required");
     const appointment = await appointmentModel.findById(appointmentId);
     if (!appointment) return notFound(res, "Appointment not found");
     if (!canAccessAppointment(req, appointment)) return forbidden(res);
+    if (appointment.cancelled) {
+      return fail(res, "Cancelled appointments cannot record call history");
+    }
 
-    const cleanDuration = Math.max(0, Math.min(Number(duration) || 0, 24 * 60 * 60));
-    const start = new Date(startedAt);
-    const end = new Date(endedAt);
+    const start = startedAt === undefined ? null : new Date(startedAt);
+    const end = endedAt === undefined ? null : new Date(endedAt);
+    if (
+      (start && Number.isNaN(start.getTime())) ||
+      (end && Number.isNaN(end.getTime()))
+    ) {
+      return fail(res, "Invalid call timestamps");
+    }
+    if (start && end && end.getTime() < start.getTime()) {
+      return fail(res, "Call end time cannot be before its start time");
+    }
+
+    const now = new Date();
+    const safeEnd = end || now;
+    const rawDuration = Number(duration);
+    const cleanDuration = Number.isFinite(rawDuration)
+      ? Math.round(Math.max(0, Math.min(rawDuration, 24 * 60 * 60)))
+      : 0;
 
     appointment.callHistory.push({
-      startedAt: Number.isNaN(start.getTime()) ? undefined : start,
-      endedAt: Number.isNaN(end.getTime()) ? new Date() : end,
+      startedAt: start || undefined,
+      endedAt: safeEnd,
       duration: cleanDuration,
-      initiatedBy: initiatedBy === "doctor" ? "doctor" : "patient",
+      initiatedBy: actorFromRequest(req, initiatedBy),
     });
-    appointment.lastCallAt = Number.isNaN(end.getTime()) ? new Date() : end;
+    if (appointment.callHistory.length > MAX_CALL_HISTORY) {
+      appointment.callHistory = appointment.callHistory.slice(-MAX_CALL_HISTORY);
+    }
+    appointment.lastCallAt = safeEnd;
     await appointment.save();
 
     return ok(res, { message: "Call logged" });

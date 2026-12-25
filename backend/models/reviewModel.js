@@ -13,6 +13,9 @@ const reviewSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// One review per patient per doctor — also enforced under concurrent writes.
+reviewSchema.index({ doctorId: 1, patientId: 1 }, { unique: true });
+
 const reviewModel =
   mongoose.models.review || mongoose.model("review", reviewSchema);
 

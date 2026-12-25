@@ -69,29 +69,39 @@ export const authAdmin = (req, res, next) => {
  * differently for signed-in callers.
  */
 export const identify = (req) => {
-  try {
-    const { token: userToken, dtoken, atoken } = req.headers;
-    const token = userToken || bearer(req);
-    if (token) {
+  const { token: userToken, dtoken, atoken } = req.headers;
+  const token = userToken || bearer(req);
+  // Each header is verified independently: an expired or malformed patient
+  // token must not stop a valid doctor/admin token from being recognised.
+  if (token) {
+    try {
       const decoded = verifyToken(token);
       if (decoded.id && (!decoded.role || decoded.role === "user")) {
         return { role: "user", id: String(decoded.id) };
       }
+    } catch {
+      /* try the next header */
     }
-    if (dtoken) {
+  }
+  if (dtoken) {
+    try {
       const decoded = verifyToken(dtoken);
       if (decoded.id && decoded.role === "doctor") {
         return { role: "doctor", id: String(decoded.id) };
       }
+    } catch {
+      /* try the next header */
     }
-    if (atoken) {
+  }
+  if (atoken) {
+    try {
       const decoded = verifyToken(atoken);
       if (decoded.role === "admin" && decoded.email === process.env.ADMIN_EMAIL) {
         return { role: "admin", email: decoded.email };
       }
+    } catch {
+      /* no valid session */
     }
-  } catch {
-    /* fall through */
   }
   return null;
 };
