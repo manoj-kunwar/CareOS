@@ -58,9 +58,11 @@ const App = () => {
       <Navbar />
 
       <div id="main-content" className="flex min-h-screen flex-col pt-20">
-        <main className="flex-1">
-          <ErrorBoundary>
-            <Suspense fallback={<RouteFallback />}>
+        <ErrorBoundary>
+          {/* Routes and Footer share one Suspense boundary so the footer never
+              paints beside the loading spinner and then jumps down (CLS). */}
+          <Suspense fallback={<RouteFallback />}>
+            <main className="flex-1">
               <Routes>
                 <Route path="/" element={<Home />} />
                 <Route path="/doctors" element={<Doctors />} />
@@ -98,10 +100,10 @@ const App = () => {
                 />
                 <Route path="*" element={<NotFound />} />
               </Routes>
-            </Suspense>
-          </ErrorBoundary>
-        </main>
-        <Footer />
+            </main>
+            <Footer />
+          </Suspense>
+        </ErrorBoundary>
       </div>
     </>
   );
