@@ -4,7 +4,7 @@
 **Repository:** `manoj-kunwar/CareOS`, branch `main`
 **Audience:** repo owner / operator with access to Render and Vercel dashboards.
 
-> Status at time of writing: the **Render API (`https://careos-ljoq.onrender.com`) is unreachable** (curl HTTP 000, repeated timeouts) and this environment has no Render dashboard or log access. The Vercel frontends respond `200`. No production setting was changed in this round — every production change below requires the owner. Do not put real secrets in docs, commits, tickets or logs.
+> Status at time of writing (2026-12-26 release verification): the **Render API (`https://careos-ljoq.onrender.com`) is unreachable** (curl HTTP 000 after 20 s, 60 s and 100 s; TCP/TLS to Render's edge succeed but no byte is returned) and this environment has no Render dashboard or log access. Both Vercel production apps respond `200` and **were confirmed serving commit `7d8b92c`** (GitHub production deployments `8848923394` / `8848929930` succeeded; live assets SHA-256-identical to the local build). No production setting was changed in this round — every production change below requires the owner. Do not put real secrets in docs, commits, tickets or logs.
 
 ---
 
@@ -95,7 +95,7 @@ Steps:
    curl -si -m 30 https://careos-ljoq.onrender.com/api/health
    ```
    Expected: `HTTP/2 200` with body containing `"status":"ok"`, `"checks":{"database":{"status":"up",…},"cloudinary":"configured","video":"configured"}` (integrations show `configured` only if the env vars are set). A `503` means the process is up but MongoDB is unreachable — check Logs for `Could not connect to MongoDB at …`.
-8. **Redeploy Vercel apps from the latest `main`** (both projects → Deployments → Redeploy latest `main`, or push triggers). At the last check the deployed bundles were from commit `9893231`, which is behind `main`; the latest code includes the startup hardening, security fixes and functional bug fixes in this audit. Confirm after deploy that the bundle references the Render API and that `/api/health` is called by the app.
+8. **Vercel apps — already current, no action needed unless you change the API URL.** As of the 2026-12-26 release verification, both Vercel production deployments were built from the latest `main` (`7d8b92c`) by the Vercel GitHub integration (GitHub deployment IDs `8848923394` patient, `8848929930` admin; state `success`), and the served JS/CSS/HTML SHA-256 hashes matched the local build of `7d8b92c` exactly. Both bundles reference `https://careos-ljoq.onrender.com` and contain no localhost API fallback. Docs-only commits may create newer deployments with identical app assets. Confirm after any future deploy that the bundle still targets the Render API.
 9. **Re-run the live verification** in §7 (health, headers, CORS, RBAC, patient/doctor/admin workflows, Cloudinary upload, ZEGO two-browser call). Record actual results in `docs/FINAL_PRODUCTION_VERIFICATION.md`.
 
 ---
@@ -264,7 +264,7 @@ Local tests use `mongodb-memory-server`; ZEGO and Cloudinary are optional for th
 ## 11. Remaining owner actions (summary)
 
 1. **Restore the Render API** (§3) and confirm `GET /api/health` → `200`, `database.status: "up"`.
-2. **Redeploy both Vercel apps from the latest `main`** (last observed deployment was `9893231`).
+2. **Vercel:** both apps already serve `7d8b92c` (verified 2026-12-26 via GitHub deployments + bundle hashes); only redeploy if you change `VITE_BACKEND_URL` or `vercel.json`.
 3. **Run the post-deploy verification** (§7) with QA-only accounts; record real results.
 4. **Verify live integrations:** Cloudinary uploads, real two-browser ZEGO video under CSP, Atlas connectivity.
 5. **Verify live security controls:** headers, CORS 403, RBAC 401/401, login 429 + `Retry-After`.

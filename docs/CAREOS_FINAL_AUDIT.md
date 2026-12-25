@@ -24,7 +24,7 @@
 | Local Playwright E2E (QA backend) | not yet run | **24 / 24 workflows, 271 / 271 checks, 90 / 90 viewport checks** | In-memory MongoDB, Cloudinary stub, sandbox ZEGO — see `CAREOS_TESTING_REPORT.md` |
 | Local runtime security probes | — | **32 / 32 passed** | Headers, CORS, RBAC, injection, ownership |
 | Render API `https://careos-ljoq.onrender.com` | BLOCKED / unreachable | **BLOCKED / unreachable — unchanged** | HTTP 000 on 20 s / 40 s / 75 s curls; latest check 25 s timeout. No dashboard or log access from this environment. |
-| Vercel patient / admin apps | 200 | **200 / 200** at last check | Last observed deployed bundle = `9893231`, behind `main` |
+| Vercel patient / admin apps | 200 | **200 / 200** at last check; both serve `7d8b92c` | GitHub deployments `8848923394` / `8848929930` success; live bundle SHA-256 matches the local build of `7d8b92c` (see `FINAL_PRODUCTION_VERIFICATION.md` §R3) |
 | Live Atlas / Cloudinary / ZEGO | NOT TESTED | **NOT TESTED** | Requires Render service and/or credentials not available here. |
 
 **Code-side verdict after fixes:** all confirmed functional and hardening defects listed below were fixed with regression tests and the local end-to-end run (see `docs/CAREOS_TESTING_REPORT.md`).
@@ -130,4 +130,4 @@ Two defects escaped the unit suites and were caught by the browser run: the admi
 
 ## 5. External blocker (unchanged)
 
-`https://careos-ljoq.onrender.com/api/health` did not answer within 20 s / 40 s / 75 s (curl exit HTTP 000; latest check 2026-12-26 00:35 IST still timed out after 25 s) and an external fetcher returned HTTP 503. With no Render dashboard/log access from this environment the root cause cannot be confirmed. The Vercel apps responded 200 at the last check but were last observed serving commit `9893231`, behind `main`. The exact owner-action checklist is in `docs/CAREOS_DEPLOYMENT_GUIDE.md` §3, and the live verification procedure once healthy is in §7 of the same guide.
+`https://careos-ljoq.onrender.com/api/health` did not answer within 20 s / 40 s / 75 s (curl exit HTTP 000; latest check 2026-12-26 00:35 IST still timed out after 25 s) and an external fetcher returned HTTP 503. With no Render dashboard/log access from this environment the root cause cannot be confirmed. The Vercel apps responded 200 and, as of the 2026-12-26 release-verification round, both production deployments serve `7d8b92c` (confirmed via GitHub deployments/status and identical live vs local bundle SHA-256 hashes). The exact owner-action checklist is in `docs/CAREOS_DEPLOYMENT_GUIDE.md` §3, and the live verification procedure once healthy is in §7 of the same guide.

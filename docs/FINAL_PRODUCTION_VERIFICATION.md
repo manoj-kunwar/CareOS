@@ -4,7 +4,167 @@
 **Repository:** [manoj-kunwar/CareOS](https://github.com/manoj-kunwar/CareOS) · branch `main`
 **Audited commit:** `526e1c3` → **frontend fixes:** `a5fae37` → **security hardening:** `9893231` → **this report + boot tests:** commit adding `backend/tests/boot.test.js` and this file.
 
-> **Update — 2026-12-26 final audit round (read this first).** This file records the earlier production verification (`9893231` / `345a70f` baseline). A further full audit round followed on `345a70f`; its detailed results are in `CAREOS_FINAL_AUDIT.md`, `CAREOS_SECURITY_AUDIT.md`, `CAREOS_TESTING_REPORT.md` and `CAREOS_DEPLOYMENT_GUIDE.md`.
+---
+
+## Latest release verification — 2026-12-26 00:50–01:15 IST (commit `7d8b92c`)
+
+**Window:** 2026-12-25 19:20–19:50 UTC (2026-12-26 00:50–01:20 IST).
+**Scope:** production deployment recovery and live verification only. No application code changed in this round; the local suites were last verified green on this exact code before the documentation commit (backend 112/112, frontend 27/27, admin 13/13 — see `CAREOS_TESTING_REPORT.md`).
+**Status vocabulary:** `PASS` = directly tested and successful · `FAIL` = tested and unsuccessful · `BLOCKED` = unable to test because of an external dependency or missing authorization · `NOT TESTED` = not attempted.
+
+### 0. Release gate (latest result)
+
+| # | Mandatory requirement | Status | Evidence |
+|---|---|---|---|
+| 1 | Latest backend code deployed | **BLOCKED** | No Render API evidence of any deploy; service unreachable, no dashboard/log access. Latest code is on GitHub `main` (`7d8b92c`). |
+| 2 | Render API returns healthy HTTP 200 | **FAIL** | `GET /api/health` → HTTP `000`, 0 bytes after 20 s, 60 s and 100 s (`curl`), plus 15 s on `/`. See §R1. |
+| 3 | MongoDB Atlas is connected | **BLOCKED** | Requires a running API or Render logs; no Atlas credentials or dashboard here. |
+| 4 | Patient Vercel app serves the latest commit | **PASS** | GitHub deployment `8848923394` for `7d8b92c`, Production, `success` by `vercel[bot]`; live assets SHA-256-identical to the local build of `7d8b92c`. See §R3. |
+| 5 | Admin Vercel app serves the latest commit | **PASS** | GitHub deployment `8848929930` for `7d8b92c`, Production, `success` by `vercel[bot]`; live assets SHA-256-identical to the local build of `7d8b92c`. See §R3. |
+| 6 | Patient workflows work in production | **BLOCKED** | Render API hangs; live login/booking/API calls receive no response (§R5). |
+| 7 | Doctor workflows work in production | **BLOCKED** | Same; no production QA doctor account supplied. |
+| 8 | Admin workflows work in production | **BLOCKED** | Same; no production QA admin account supplied. |
+| 9 | Cloudinary uploads work | **BLOCKED** | Needs healthy API + Cloudinary credentials/test account; only the local stub was verified in the prior round. |
+| 10 | ZEGO two-browser video works | **BLOCKED** | Needs healthy API, production ZEGO credentials and two camera/mic browsers. Token signing was verified with sandbox credentials only. |
+| 11 | Live security checks pass | **FAIL / BLOCKED** | Vercel static security headers + CSP: **PASS** (live, §R4). All Render API probes (headers, CORS, RBAC, 429, readiness): **BLOCKED**. |
+| 12 | No critical or high-severity unresolved security issues | **PASS (code) / BLOCKED (live)** | No open critical/high finding in the local audit (`CAREOS_SECURITY_AUDIT.md`); live configuration cannot be inspected while Render is down. |
+| 13 | No critical frontend or backend production errors | **FAIL (availability)** | No JavaScript/page errors on 66 live views, but the production site cannot authenticate or load data because the API never responds (`GET /api/doctor/list`, `POST /api/admin/login`, `POST /api/user/login` pending at 12 s). |
+| 14 | Documentation reflects actual production status | **PASS** | This section + `CAREOS_DEPLOYMENT_GUIDE.md`; every blocked item is labelled `BLOCKED`. |
+
+**Release verdict: NOT PRODUCTION READY.** The patient and admin Vercel apps are confirmed on `7d8b92c`, but the Render API is still unreachable and every live API workflow, Atlas, Cloudinary and ZEGO check is blocked.
+
+### R1. GitHub state — PASS
+
+| Check | Result |
+|---|---|
+| Branch | `main` |
+| HEAD | `7d8b92c084f5147683d3ab3b5dd46719b09a2a87` |
+| `git ls-remote origin refs/heads/main` | `7d8b92c084f5147683d3ab3b5dd46719b09a2a87` (matches HEAD) |
+| Working tree before this docs update | clean (0 modified/untracked files) |
+| Commits pushed this engagement | `345a70f..7d8b92c` (fast-forward, non-force): `efea79e`, `1c74f46`, `b50499f`, `fdacadf`, `4bd28ce`, `7d8b92c` |
+| GitHub repo `pushed_at` | `2026-12-25T19:15:38Z` |
+
+### R2. Render API — FAIL (service unreachable) · BLOCKED (remediation)
+
+| Probe (2026-12-25 19:22–19:40 UTC) | Observed |
+|---|---|
+| DNS `careos-ljoq.onrender.com` | `gcp-us-west1-1.origin.onrender.com` → `…cdn.cloudflare.net` → `216.24.57.16`, `216.24.57.18` |
+| `curl -m 20 https://careos-ljoq.onrender.com/api/health` | TCP connect 0.027 s, TLS 0.056 s, **first byte never arrived**; `http=000`, 0 bytes, timeout 20.00 s |
+| `curl -m 60 … /api/health` | `http=000`, 0 bytes, timeout 60.00 s |
+| `curl --http1.1 -m 100 … /api/health` | `http=000`, 0 bytes, timeout 100.00 s (connect 0.027 s, TLS 0.061 s) |
+| `curl -m 15 https://careos-ljoq.onrender.com/` | `http=000`, 15.00 s timeout |
+| Final `curl -m 40 … /api/health` (2026-12-25T19:37:25Z) | `http=000`, 0 bytes, timeout 40.00 s (connect 0.039 s, TLS 0.071 s) |
+| External fetcher (prior round) | HTTP `503` |
+| `https://status.render.com/` | "All Systems Operational" → not a platform-wide Render outage; this is specific to the service/account |
+| Render API without credentials (`https://api.render.com/v1/services?limit=1`) | `401` |
+| Local access to Render dashboard / CLI / API key | **None.** `render` CLI not installed; `RENDER_API_KEY` unset; no deploy-credential lines in shell dotfiles; no dashboard session available to this agent. |
+
+**Conclusion:** DNS and TLS to Render's edge succeed, but the service never sends a response byte. This is consistent with the `careos-ljoq` service being suspended, failed, crash-looping, or otherwise not serving. It cannot be diagnosed or repaired from this environment, so **it is not claimed restored**, no production setting was touched, and no health-endpoint code was modified. Exact owner actions: `CAREOS_DEPLOYMENT_GUIDE.md` §3.
+
+### R3. Vercel deployments — PASS (both serve `7d8b92c`)
+
+**Deployment identity (GitHub Deployments API, verified live):**
+
+| Project | Deployment ID | SHA | Environment | Creator | Created (UTC) | State |
+|---|---|---|---|---|---|---|
+| `doctor-and-patient` (patient) | `8848923394` | `7d8b92c084f5147683d3ab3b5dd46719b09a2a87` | `Production – doctor-and-patient` | `vercel[bot]` | 2026-12-25T19:16:03Z | `success` |
+| `doctor-and-patient-admin` (admin) | `8848929930` | `7d8b92c084f5147683d3ab3b5dd46719b09a2a87` | `Production – doctor-and-patient-admin` | `vercel[bot]` | 2026-12-25T19:16:31Z | `success` |
+
+Commit status for `7d8b92c`: combined `success`, 2 contexts — `Vercel – doctor-and-patient` (success, `https://vercel.com/manojkunwar242-3179s-projects/doctor-and-patient/A7quJCSV94oWAR41XDGK2UV9Ukdx`) and `Vercel – doctor-and-patient-admin` (success, `https://vercel.com/manojkunwar242-3179s-projects/doctor-and-patient-admin/H8hnRHDPTNp3Uy5Jar93pwmDqYS1`). The GitHub integration therefore built and promoted `7d8b92c` to production automatically after the push.
+
+**Served-bundle identity (live response vs local build of `7d8b92c`):**
+
+| File | Local SHA-256 (build of `7d8b92c`, default prod env) | Live SHA-256 | Match |
+|---|---|---|---|
+| `index.html` (patient) | `e6ff833f12c1feffe7b96ed5b3f2344a23bd7f7788cccd4a6ccc13ba5c6c56ab` | identical | ✅ |
+| `/assets/index-C5xOTYud.js` (patient) | `aa1b5c0224b306bd9cff208639f6ad321324de7e9fa70afd554c6fdf8ddc1eb6` | identical | ✅ |
+| `/assets/index-FgH7Mt7m.css` (patient) | `7a3fc7b04ea93ffa85bdf80b40377081ff123ba7e7e10df1aabaef26d9a216b6` | identical | ✅ |
+| `index.html` (admin) | `d0bfa122f0e49d693ff55e13d33403068e7071dd51841603b3682784ba1ba30f` | identical | ✅ |
+| `/assets/index-CQFiRV2U.js` (admin) | `067ef3662d0452bdc84cf7cd7b451cb6fdbb537a877cf3b5a67ef785afaef068` | identical | ✅ |
+| `/assets/index-CG_uYvV6.css` (admin) | `017dcf4c15f953f8870d60ad488a3c7b247f23172a01f832f974ff1f51546056` | identical | ✅ |
+
+- Live `last-modified`: patient `Fri, 25 Dec 2026 19:23:34 GMT`, admin `19:23:35 GMT` — consistent with the `19:16 UTC` production deployments becoming live.
+- **API wiring:** each live JS bundle contains exactly one `https://careos-ljoq.onrender.com` reference and **zero** matches for `localhost:4000`, `localhost:4100`, `127.0.0.1:4000` or `127.0.0.1:4100`.
+- **SPA routing:** patient `/`, `/doctors`, `/doctors/Cardiologist`, `/login`, `/contact`, `/nonexistent-route` → `200 text/html` (2925 B); `/robots.txt` `200 text/plain` (155 B, disallows `/my-profile`, `/my-appointments`, `/my-messages`); `/sitemap.xml` `200 application/xml` (983 B). Admin `/`, `/admin-dashboard`, `/doctor-dashboard`, `/add-doctor`, `/nonexistent-route` → `200 text/html` (677 B); `/robots.txt` `200 text/plain` (26 B, `Disallow: /`).
+- **Local network note:** plain `curl` to both `*.vercel.app` hosts timed out at 25 s from this machine's resolver at the start of the round, while the same requests with `--resolve` to the Vercel edge IPs (`76.76.21.21`, `216.198.79.3`, `64.29.17.3`) returned `200` in 0.33–0.63 s, and `vercel.com` / `www.vercel-status.com` answered `200` ("All Systems Operational"). This is a local resolver/network-path issue, not a Vercel outage. The live browser run pinned the two hostnames to `216.198.79.3` via Chromium's host-resolver rule.
+- **Caveat:** project dashboard settings (root directory, build command, output directory, dashboard env vars) cannot be read without a Vercel token; they were not changed. The successful production deployment + hash-identical bundles prove the build inputs and committed configuration (`.env.production`, `vercel.json`) produced what is live. Any later docs-only commit can trigger a new deployment whose app bundle hashes remain identical.
+
+### R4. Live security verification
+
+| Probe | Status | Observed |
+|---|---|---|
+| Patient app response headers | **PASS** | `HTTP/2 200`; `content-security-policy` (full policy, `script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' 'sha256-4XKuD5Ncslg/d0bNAZTFjswjviD3Bn3s6I1E1VnNE5o='`, `frame-ancestors 'none'`, `object-src 'none'`, `connect-src` limited to self + Render API + Cloudinary + ZEGO hosts), `strict-transport-security: max-age=63072000; includeSubDomains`, `x-frame-options: DENY`, `x-content-type-options: nosniff`, `referrer-policy: strict-origin-when-cross-origin`, `permissions-policy: camera=(self), microphone=(self), geolocation=(), payment=(), usb=()`, `cross-origin-opener-policy: same-origin-allow-popups`, `server: Vercel` |
+| Admin app response headers | **PASS** | Same CSP, HSTS, `X-Frame-Options: DENY`, `nosniff`, Referrer-Policy, Permissions-Policy; `meta robots: noindex, nofollow`; `robots.txt` disallows all |
+| CSP — normal browsing | **PASS** | 0 CSP violations across 66 live views (60 patient + 6 admin) |
+| CSP — unexpected inline script | **PASS** | Injected inline script did **not** execute on either origin; Chromium logged a CSP violation for both (`script-src` hash-only) |
+| Client-side login validation (patient) | **PASS** | Invalid email + short password → "Please enter a valid email address." / "Password must be at least 8 characters."; **0 API requests** sent |
+| Patient protected routes without token (`/my-appointments`, `/my-profile`, `/my-messages`) | **PASS** | Redirected to `/login` (3/3) |
+| Admin/doctor protected paths without token (9 paths) | **PASS** | Renders **only** the login form at every path (h1 "Sign in to CareOS", password field present); no sidebar, no dashboard/protected content, **0 API requests**; URL stays at the requested path (the app uses a catch-all route to `<Login />` rather than a redirect — no protected content is exposed) |
+| Live API security headers (Helmet) on Render | **BLOCKED** | No response from Render |
+| CORS allowed origin echo / disallowed origin `403` / preflight | **BLOCKED** | Requires Render; verified locally (32/32 probes) |
+| Unauthenticated / wrong-role API access (401/403) | **BLOCKED** | Requires Render |
+| Login rate limit `429` + `Retry-After` | **BLOCKED** | Requires Render; **not attempted** to avoid locking out real users |
+| Health readiness `200`/`503` on Render | **BLOCKED** | Endpoint sends no response |
+
+No destructive or high-volume testing was performed against production.
+
+### R5. Browser smoke test against the deployed sites
+
+Harness: `/tmp/careos-qa/live-release-smoke.mjs` and `/tmp/careos-qa/live-release-guards.mjs` (Playwright, Chromium 1248, headed-equivalent desktop engine, headless). Results: `/tmp/careos-qa/live-release-results.json`, `/tmp/careos-qa/live-release-guards.json`; 16 screenshots in `/tmp/careos-qa/shots-live-release/`. Not committed.
+
+| Area | Status | Actual result |
+|---|---|---|
+| Patient public pages × 6 viewports (375, 390, 768, 1024, 1280, 1440) | **PASS** | 10 routes (`/`, `/doctors`, `/doctors/Cardiologist`, `/about`, `/careers`, `/contact`, `/privacy-policy`, `/terms`, `/login`, `/nonexistent-route`) × 6 = **60/60 views passed**: HTTP 200, expected `h1` visible, zero horizontal overflow (`scrollWidth − clientWidth = 0`), header/nav/footer present, 0 unnamed visible buttons, 0 images missing `alt` |
+| Admin login × 6 viewports | **PASS** | **6/6 views passed**: HTTP 200, h1 "Sign in to CareOS", zero overflow, 0 CSP violations. (The admin login screen has no `<header>` element — its layout starts with `<main>`; this is by design, not a failure.) |
+| Navigation | **PASS** | Desktop primary links `Home / Find doctors / About / Contact`; clicking "Find doctors" → `/doctors`, h1 "Find your specialist"; mobile menu opens with 7 links at 375 px |
+| Forms — client validation | **PASS** | 1/1 (see §R4) |
+| Auth guards / redirects | **PASS** | Patient 3/3 redirect; admin 9/9 login-only guard |
+| Images | **PASS** | 0 missing `alt` attributes; static images loaded (hero and specialty artwork visible in screenshots; see note below about doctor cards) |
+| Loading state | **OBSERVED (blocked by API)** | `/doctors` renders the full hero/filters and "Loading doctors…" beneath; `GET /api/doctor/list` still pending after **11,990 ms**; homepage "Specialists listed" stat remains at its loading placeholder ("…") |
+| Error state / timeout | **FAIL (limitation)** | The apps configure **no HTTP request timeout**, so when the API hangs the UI stays in `Signing in…` / `Loading doctors…` indefinitely instead of showing an error. After 12 s: admin `POST /api/admin/login` pending (button text "Signing in…"), patient `POST /api/user/login` pending. A server that answers with 4xx/5xx *does* produce error messages (covered by unit tests and the local E2E run); this limitation only manifests on a silent/hung backend. Not treated as a release-gate regression; recommended follow-up: set a request timeout (e.g. 30–60 s to allow Render cold starts) and render a retryable error state. |
+| Empty state | **NOT TESTED (live)** | Requires an API response (verified locally in stage B3); `/doctors` cannot reach the empty state while the API hangs |
+| Network failures / API calls | **FAIL (blocked by Render)** | 0 live API responses observed. Requests recorded from the browser: `GET /api/doctor/list` pending 12 s; `POST /api/admin/login` pending 12 s; `POST /api/user/login` pending 12 s. No CORS or mixed-content errors — the requests leave the browser and never receive bytes |
+| Browser console / page errors | **PASS** | 0 page errors, 0 unexpected console errors on 66 views. The only 2 console entries are the deliberate CSP probe violations |
+| Responsive screenshots reviewed | **PASS** | Patient home at 1440 and 375, doctors page at 768 (loading state), admin login at 1440 (pending submit), admin guard screenshot — layouts render correctly with no clipped content |
+
+### R6. Blocked production matrix
+
+All items below were **not executed** because `https://careos-ljoq.onrender.com` does not respond and no production QA accounts or real Cloudinary/ZEGO credentials were supplied. They are **BLOCKED**, not passed.
+
+| Workflow group | Status | Blocking dependency |
+|---|---|---|
+| Patient register, login, invalid login, browse, search/city filter, doctor details, book, persistence, history, cancel, slot restoration, profile update, photo upload, contact form, review add/edit (16 steps) | **BLOCKED** | Render API unreachable; no QA patient account |
+| Doctor login, dashboard, appointment list/details, status update + persistence, video authorization, ZEGO token issuance, call history, profile update (10 steps) | **BLOCKED** | Render API unreachable; no QA doctor account |
+| Admin login, invalid credentials, dashboard stats, doctor management, appointments, search, review moderation, contact messages, reply, delete (10 steps) | **BLOCKED** | Render API unreachable; no QA admin account |
+| MongoDB Atlas connection, database selection, auth, network access, ping, query, stability, outage handling | **BLOCKED** | Needs running API or Render logs; no Atlas access here |
+| Cloudinary real uploads (patient/doctor photo, invalid MIME, oversize, failures, returned URL, stored URL, rendering) | **BLOCKED** | Needs healthy API + real Cloudinary credentials/test account |
+| ZEGO real two-browser video (join as patient/doctor, room/user identity, token, camera/mic, media, termination, call history, CSP) | **BLOCKED** | Needs healthy API, production ZEGO credentials, two real browsers with camera/mic |
+| Live API security probes (headers, CORS, RBAC, ownership, rate limit, `Retry-After`, readiness) | **BLOCKED** | Render API unreachable |
+
+The equivalent end-to-end flows **passed locally** on `7d8b92c` (24/24 workflows, 271/271 checks, 90/90 viewport checks, 32/32 runtime security probes; see `CAREOS_TESTING_REPORT.md`). That is evidence about the code, not about the production environment.
+
+### R7. What was repaired this round
+
+**No application code changes were required or made.** The defects repaired in the prior round (`efea79e` … `7d8b92c`) remain the deployed code. This round added deployment verification evidence and this documentation update only. Production data, environment variables, Render settings and Vercel settings were **not** modified (no access, no authorization).
+
+### R8. Remaining blockers and exact owner actions
+
+Single root blocker: **the Render service `careos-ljoq` is not serving.** Owner must, in order:
+
+1. Open Render Dashboard → service `careos-ljoq` → **Events / Logs** and identify the state (suspended / failed deploy / crash loop). Resume, fix or redeploy accordingly.
+2. Confirm settings: Root Directory `backend`, Build `npm ci`, Start `npm start`, Health Check Path `/api/health`, Runtime Node ≥ 20.19 (22.x recommended), no hard-coded `PORT`.
+3. Confirm Environment (values never shared): `MONGODB_URI`, `JWT_SECRET` (≥ 32 random chars), `ADMIN_EMAIL`, `ADMIN_PASSWORD` required; `CLOUDINARY_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_SECRET_KEY`, `ZEGO_APP_ID`, `ZEGO_SERVER_SECRET` (exactly 32 chars) for full functionality; `CLIENT_URLS` only for custom domains.
+4. Confirm MongoDB Atlas: user exists, password URL-encoded, cluster running, Network Access allows Render egress.
+5. Manual Deploy → **Clear build cache & deploy**; watch logs for `CareOS API listening on 0.0.0.0:<port>`.
+6. Verify `curl -si -m 30 https://careos-ljoq.onrender.com/api/health` → `200` with `"status":"ok"` and `database.status: "up"` (a `503` points to MongoDB; read Logs for `Could not connect to MongoDB at …`).
+7. Re-run the blocked matrix in §R6 with dedicated QA accounts and record actual results in this file (append a new dated section; never convert `BLOCKED` to `PASS` without observed evidence).
+8. When Render is stable, check the Vercel production deployment is still the latest `main` and has no API-URL mismatch (both currently confirmed on `7d8b92c`).
+
+Detailed checklist and troubleshooting: `CAREOS_DEPLOYMENT_GUIDE.md` §3 and §7.
+
+---
+
+> **Earlier update — 2026-12-26 final audit round (superseded by the release verification above; kept as history).** This file records the earlier production verification (`9893231` / `345a70f` baseline). A further full audit round followed on `345a70f`; its detailed results are in `CAREOS_FINAL_AUDIT.md`, `CAREOS_SECURITY_AUDIT.md`, `CAREOS_TESTING_REPORT.md` and `CAREOS_DEPLOYMENT_GUIDE.md`. Note: the Vercel row below ("last observed deployment is `9893231`") was true at the time of that round; the latest release verification above confirms both Vercel apps now serve `7d8b92c`.
 >
 > | Item | Latest status (2026-12-26) |
 > |---|---|
