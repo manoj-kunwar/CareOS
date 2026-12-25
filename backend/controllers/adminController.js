@@ -1,169 +1,184 @@
-import validator from "validator"
-import bcrypt from "bcrypt"
-import { v2 as cloudinary } from "cloudinary"
-import doctorModel from "../models/doctorModel.js"
-import jwt from 'jsonwebtoken'
-import appointmentModel from "../models/appointmentModel.js"
-import userModel from "../models/userModel.js"
+import validator from "validator";
+import bcrypt from "bcrypt";
+import { v2 as cloudinary } from "cloudinary";
+import doctorModel from "../models/doctorModel.js";
+import appointmentModel from "../models/appointmentModel.js";
+import userModel from "../models/userModel.js";
+import { signToken } from "../middlewares/auth.js";
+import { removeTempFile } from "../middlewares/multer.js";
+import { ok, fail, notFound, errorMessage } from "../utils/http.js";
+import {
+  buildMonthlyStats,
+  latestFirst,
+  releaseSlot,
+  summariseAppointments,
+} from "../utils/slots.js";
 
-// api for adding doctor
-const addDoctor = async (req, res) => {
-    try{
-
-
-       const {name, email,password, speciality,degree, experience,about, fees,address} = req.body
-         const imageFile= req.file
-
-        // checking for the all data to add doctor
-        if(!name || !email || !password || !speciality || !degree || !experience || !about || !fees || !address){
-            return res.json({ success: false, message: "Missing Details" })
-        }
-
-        // validating email format
-        if(!validator.isEmail(email)){
-             return res.json({succcess: false,message:"Please enter a valid email"})
-        }
-
-        // validating strong password
-        if(password.length < 8){
-             return res.json({succcess: false,message:"Please enter a strong password"})
-        }
-
-        // hashing doctor password
-        const salt = await bcrypt.genSalt(10)
-        const hashedPassword = await bcrypt.hash(password, salt)
-        
-        // upload image to cloudinary
-        const imageUpload = await cloudinary.uploader.upload(imageFile.path,{resource_type:"image"})
-        const imageUrl = imageUpload.secure_url
-
-        const doctorData = {
-            name,
-            email,
-            image:imageUrl,
-            password:hashedPassword,
-            speciality,
-            degree,
-            experience,
-            about,
-            fees,
-            address:JSON.parse(address),
-            date:Date.now()
-        }
-
-        const newDoctor = new doctorModel(doctorData)
-        await newDoctor.save()
-
-        res.json({succcess:true, message:"Doctor Added"})
-
-    } catch (error){
-        console.log(error);
-        res.json({succcess:false,message:error.message})
-        
-    }
-}
-
-// Api for the admine login
-
-const loginAdmin = async (req, res) => {
+// ─── Add doctor ────────────────────────────────────────────────────────────────
+export const addDoctor = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { name, email, password, speciality, degree, experience, about, fees, address } =
+      req.body;
 
-    if (email === process.env.ADMIN_EMAIL && password === process.env.ADMIN_PASSWORD) {
-      // create JWT token
-      const token = jwt.sign(
-        { email },                      
-        process.env.JWT_SECRET,         
-        { expiresIn: "24h" }             
-      );
+    if (
+      !name || !email || !password || !speciality || !degree || !experience ||
+      !about || !fees || !address
+    ) {
+      return fail(res, "Please fill in all the required fields");
+    }
+    if (!validator.isEmail(String(email).trim())) {
+      return fail(res, "Please enter a valid email");
+    }
+    if (String(password).length < 8) {
+      return fail(res, "Password must be at least 8 characters");
+    }
+    if (!Number.isFinite(Number(fees)) || Number(fees) < 0) {
+      return fail(res, "Enter a valid consultation fee");
+    }
+    if (!req.file) return fail(res, "A doctor photo is required");
 
-      return res.json({ success: true, token });
+    let parsedAddress;
+    try {
+      parsedAddress = JSON.parse(address);
+    } catch {
+      return fail(res, "Invalid address");
     }
 
-    return res.json({ success: false, message: "Invalid credentials" });
+    const normalisedEmail = String(email).trim().toLowerCase();
+    if (await doctorModel.exists({ email: normalisedEmail })) {
+      return fail(res, "A doctor with this email already exists", 409);
+    }
+
+    const hashedPassword = await bcrypt.hash(String(password), 10);
+    const imageUpload = await cloudinary.uploader.upload(req.file.path, {
+      folder: "doctors",
+      resource_type: "image",
+    });
+
+    await doctorModel.create({
+      name: String(name).trim(),
+      email: normalisedEmail,
+      image: imageUpload.secure_url,
+      password: hashedPassword,
+      speciality,
+      degree,
+      experience,
+      about,
+      fees: Number(fees),
+      address: parsedAddress,
+      date: Date.now(),
+    });
+
+    return ok(res, { message: "Doctor added" });
   } catch (error) {
-    console.log(error);
-    res.json({ success: false, message: error.message });
+    return fail(res, errorMessage(error, "Could not add the doctor"));
+  } finally {
+    removeTempFile(req.file?.path);
   }
 };
 
-// API to get all doctors list for admin panel
-const allDoctors = async(req,res) =>{
-  try{
-    const doctors =await doctorModel.find({}).select('-password')
-    res.json({success:true,doctors})
-
-  } catch (error){
-    console.log(error);
-    res.json({success:false,message:error.message})
-    
-
-  }
-}
-// API to get all appointments list
-const appointmentsAdmin = async(req, res) => {
+// ─── Admin login ───────────────────────────────────────────────────────────────
+export const loginAdmin = async (req, res) => {
   try {
-    const appointments = await appointmentModel.find({})
-    res.json({success:true,appointments})
+    const { email, password } = req.body;
+    if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD || !process.env.JWT_SECRET) {
+      return fail(res, "Admin login is not configured on the server", 503);
+    }
+    if (email === process.env.ADMIN_EMAIL && password === process.env.ADMIN_PASSWORD) {
+      const token = signToken({ email, role: "admin" }, "24h");
+      return ok(res, { token });
+    }
+    return fail(res, "Invalid email or password", 401);
   } catch (error) {
-     console.log(error);
-    res.json({success:false,message:error.message})
-    
+    return fail(res, errorMessage(error));
   }
-}
+};
 
-// API for appointment cancelled
-
-const appointmentCancel = async (req, res) => {
-
+// ─── All doctors ───────────────────────────────────────────────────────────────
+export const allDoctors = async (req, res) => {
   try {
-    
-    const { appointmentId} = req.body
-
-    const appointmentData = await appointmentModel.findById(appointmentId)
-
-
-    await appointmentModel.findByIdAndUpdate(appointmentId, {cancelled:true})
-
-    // releasing doctor slot
-    const {docId, slotDate, slotTime} = appointmentData
-
-    const doctorData = await doctorModel.findById(docId)
-    let slots_booked = doctorData.slots_booked
-
-    slots_booked[slotDate] = slots_booked[slotDate].filter(e => e !== slotTime)
-    await doctorModel.findByIdAndUpdate(docId, {slots_booked})
-
-    res.json({success:true,message:"Appointment Cancelled"})
-
+    const doctors = await doctorModel.find({}).select("-password").sort({ date: -1 });
+    return ok(res, { doctors });
   } catch (error) {
-    console.error(error);
-    res.json({ success: false, message: error.message });
+    return fail(res, errorMessage(error));
   }
-}
+};
 
-// API to get deshboard data for admin panel
-const adminDashboard = async (req, res) => {
+// ─── All appointments ──────────────────────────────────────────────────────────
+export const appointmentsAdmin = async (req, res) => {
   try {
-    
-    const doctors = await doctorModel.find({})
-    const users = await userModel.find({})
-    const appointments = await appointmentModel.find({})
+    const appointments = await appointmentModel.find({}).sort({ date: -1 });
+    return ok(res, { appointments });
+  } catch (error) {
+    return fail(res, errorMessage(error));
+  }
+};
 
-    const dashData = {
-      doctors: doctors.length,
-      appointments:appointments.length,
-      patients: users.length,
-      latestAppointments: appointments.reverse().slice(0,5)
+// ─── Cancel appointment ────────────────────────────────────────────────────────
+export const appointmentCancel = async (req, res) => {
+  try {
+    const { appointmentId } = req.body;
+    const appointment = await appointmentModel.findById(appointmentId);
+    if (!appointment) return notFound(res, "Appointment not found");
+    if (appointment.cancelled) return fail(res, "This appointment is already cancelled");
+    if (appointment.isCompleted) return fail(res, "Completed appointments cannot be cancelled");
+
+    appointment.cancelled = true;
+    await appointment.save();
+
+    const doctor = await doctorModel.findById(appointment.docId).select("slots_booked");
+    if (doctor) {
+      const slots_booked = releaseSlot(doctor.slots_booked, appointment.slotDate, appointment.slotTime);
+      await doctorModel.findByIdAndUpdate(appointment.docId, { slots_booked });
     }
 
-    res.json({success:true,dashData})
-
+    return ok(res, { message: "Appointment cancelled" });
   } catch (error) {
-     console.error(error);
-    res.json({ success: false, message: error.message });
+    return fail(res, errorMessage(error));
   }
-}
+};
 
+// ─── Complete appointment (admin) ──────────────────────────────────────────────
+export const appointmentCompleteAdmin = async (req, res) => {
+  try {
+    const { appointmentId } = req.body;
+    const appointment = await appointmentModel.findById(appointmentId);
+    if (!appointment) return notFound(res, "Appointment not found");
+    if (appointment.cancelled) return fail(res, "Cancelled appointments cannot be completed");
+    if (appointment.isCompleted) return ok(res, { message: "Appointment already completed" });
 
-export {addDoctor, loginAdmin,allDoctors,appointmentsAdmin,appointmentCancel,adminDashboard}
+    appointment.isCompleted = true;
+    await appointment.save();
+    return ok(res, { message: "Appointment completed" });
+  } catch (error) {
+    return fail(res, errorMessage(error));
+  }
+};
+
+// ─── Dashboard ─────────────────────────────────────────────────────────────────
+export const adminDashboard = async (req, res) => {
+  try {
+    const [doctors, users, appointments] = await Promise.all([
+      doctorModel.find({}).select("_id"),
+      userModel.find({}).select("_id"),
+      appointmentModel.find({}).sort({ date: -1 }),
+    ]);
+    const summary = summariseAppointments(appointments);
+
+    return ok(res, {
+      dashData: {
+        doctors: doctors.length,
+        appointments: summary.total,
+        patients: users.length,
+        completed: summary.completed,
+        cancelled: summary.cancelled,
+        upcoming: summary.upcoming,
+        revenue: summary.revenue,
+        latestAppointments: latestFirst(appointments, 5),
+        monthly: buildMonthlyStats(appointments),
+      },
+    });
+  } catch (error) {
+    return fail(res, errorMessage(error));
+  }
+};

@@ -1,204 +1,236 @@
-import React, { useContext, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { assets } from "../assets/assets";
-import { NavLink, useNavigate } from "react-router-dom";
 import { AppContext } from "../context/AppContext";
+
+const navLinkClass = ({ isActive }) =>
+  `rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+    isActive ? "bg-primary/10 text-primary" : "text-muted hover:bg-slate-100 hover:text-ink"
+  }`;
+
+const mobileLinkClass = ({ isActive }) =>
+  `block rounded-xl px-4 py-3 text-sm font-semibold transition-colors ${
+    isActive ? "bg-primary/10 text-primary" : "text-ink hover:bg-slate-50"
+  }`;
 
 const Navbar = () => {
   const navigate = useNavigate();
-  const { token, setToken, userData, setUserData } =
-    useContext(AppContext);
+  const location = useLocation();
+  const { token, userData, logout } = useContext(AppContext);
 
-  const [showMenu, setShowMenu] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false); // mobile drawer
+  const [userMenuOpen, setUserMenuOpen] = useState(false); // profile dropdown
+  const userMenuRef = useRef(null);
 
-  const logout = () => {
-    setToken(null);
-    setUserData(null);
-    localStorage.removeItem("token");
-    localStorage.removeItem("userData");
+  // Close any open menu when the route changes.
+  useEffect(() => {
+    setMenuOpen(false);
+    setUserMenuOpen(false);
+  }, [location.pathname]);
+
+  // Close the profile dropdown on outside click or Escape.
+  useEffect(() => {
+    if (!userMenuOpen) return undefined;
+    const onClick = (event) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target)) {
+        setUserMenuOpen(false);
+      }
+    };
+    const onKey = (event) => {
+      if (event.key === "Escape") setUserMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [userMenuOpen]);
+
+  // Lock page scroll and close the mobile drawer with Escape.
+  useEffect(() => {
+    if (!menuOpen) {
+      document.body.style.overflow = "";
+      return undefined;
+    }
+    document.body.style.overflow = "hidden";
+    const onKey = (event) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [menuOpen]);
+
+  const handleLogout = useCallback(() => {
+    logout();
+    setUserMenuOpen(false);
+    setMenuOpen(false);
     navigate("/");
-  };
+  }, [logout, navigate]);
 
-  const navLinkClass = ({ isActive }) =>
-    isActive
-      ? "flex items-center px-5 py-2 rounded-full bg-primary text-white font-semibold text-sm shadow-md shadow-primary/30 transition-all duration-200"
-      : "flex items-center px-5 py-2 rounded-full text-gray-600 font-medium text-sm hover:bg-primary/10 hover:text-primary transition-all duration-200";
+  const firstName = userData?.name ? userData.name.split(" ")[0] : "Account";
 
   return (
-    <div className="fixed w-full top-0 z-50 bg-white/95 backdrop-blur-sm flex items-center justify-between text-[11px] py-0.5 px-2 border-b border-gray-100 shadow-sm">
+    <header className="fixed inset-x-0 top-0 z-50 border-b border-line bg-white/95 backdrop-blur">
+      <div className="container-page flex h-20 items-center justify-between gap-4">
+        <Link to="/" className="flex shrink-0 items-center gap-2 rounded-lg" aria-label="CareOS home">
+          <img src={assets.logo} alt="CareOS" className="h-12 w-auto object-contain" />
+        </Link>
 
-      {/* Logo */}
-      <img
-        onClick={() => navigate("/")}
-        className="h-20 w-auto cursor-pointer object-contain hover:opacity-80 transition-opacity"
-        src={assets.logo}
-        alt="Logo"
-      />
-
-      {/* Desktop Nav */}
-      <ul className="hidden md:flex items-center gap-2 font-medium">
-        <li>
-          <NavLink to="/" className={navLinkClass}>
-            Home
-          </NavLink>
-        </li>
-
-        <li>
-          <NavLink to="/doctors" className={navLinkClass}>
-            All Doctors
-          </NavLink>
-        </li>
-
-        <li>
-          <NavLink to="/about" className={navLinkClass}>
-            About
-          </NavLink>
-        </li>
-
-        <li>
-          <NavLink to="/contact" className={navLinkClass}>
-            Contact
-          </NavLink>
-        </li>
-      </ul>
-
-      {/* Right Side */}
-      <div className="flex items-center gap-4">
-
-        {token ? (
-          <div className="flex items-center gap-2 cursor-pointer relative group">
-
-            <img
-              className="w-9 h-9 rounded-full object-cover border-2 border-primary"
-              src={userData?.image || assets.profile_pic}
-              alt="User"
-            />
-
-            <img
-              className="w-2.5 group-hover:rotate-180 transition-transform duration-300"
-              src={assets.dropdown_icon}
-              alt="Dropdown"
-            />
-
-            {/* Dropdown */}
-            <div className="absolute top-0 right-0 pt-14 hidden group-hover:block z-20">
-              <div className="min-w-48 bg-white rounded-2xl shadow-xl flex flex-col gap-1 p-2 border border-gray-100">
-
-                <p
-                  onClick={() => navigate("/my-profile")}
-                  className="hover:bg-primary/5 hover:text-primary px-4 py-2.5 rounded-xl cursor-pointer text-sm"
-                >
-                  👤 My Profile
-                </p>
-
-                <p
-                  onClick={() => navigate("/my-appointments")}
-                  className="hover:bg-primary/5 hover:text-primary px-4 py-2.5 rounded-xl cursor-pointer text-sm"
-                >
-                  📅 My Appointments
-                </p>
-
-                <p
-                  onClick={() => navigate("/my-messages")}
-                  className="hover:bg-primary/5 hover:text-primary px-4 py-2.5 rounded-xl cursor-pointer text-sm"
-                >
-                  💬 My Messages
-                </p>
-
-                <hr className="my-1 border-gray-100" />
-
-                <p
-                  onClick={logout}
-                  className="hover:bg-red-50 hover:text-red-500 px-4 py-2.5 rounded-xl cursor-pointer text-sm"
-                >
-                  🚪 Logout
-                </p>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <button
-            onClick={() => navigate("/login")}
-            className="bg-primary text-white px-6 py-2.5 rounded-full font-semibold hidden md:block hover:bg-primary/90 transition-all duration-200 shadow-md"
-          >
-            Create Account
-          </button>
-        )}
-
-        {/* Mobile Menu Icon */}
-        <img
-          onClick={() => setShowMenu(true)}
-          className="w-6 md:hidden cursor-pointer"
-          src={assets.menu_icon}
-          alt="Menu"
-        />
-
-        {/* Mobile Menu */}
-        <div
-          className={`${
-            showMenu ? "fixed w-full" : "h-0 w-0"
-          } md:hidden right-0 top-0 bottom-0 z-50 overflow-hidden bg-white transition-all duration-300`}
-        >
-          <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
-            <img
-              className="h-10 w-auto"
-              src={assets.logo}
-              alt="Logo"
-            />
-
-            <img
-              className="w-7 cursor-pointer"
-              onClick={() => setShowMenu(false)}
-              src={assets.cross_icon}
-              alt="Close"
-            />
-          </div>
-
-          <ul className="flex flex-col items-center gap-3 mt-8 px-6">
-            <li className="w-full">
-              <NavLink
-                onClick={() => setShowMenu(false)}
-                to="/"
-                className="block px-6 py-3 rounded-full bg-primary/10 text-primary text-center font-semibold text-sm"
-              >
-                Home
-              </NavLink>
-            </li>
-
-            <li className="w-full">
-              <NavLink
-                onClick={() => setShowMenu(false)}
-                to="/doctors"
-                className="block px-6 py-3 rounded-full bg-primary/10 text-primary text-center font-semibold text-sm"
-              >
-                All Doctors
-              </NavLink>
-            </li>
-
-            <li className="w-full">
-              <NavLink
-                onClick={() => setShowMenu(false)}
-                to="/about"
-                className="block px-6 py-3 rounded-full bg-primary/10 text-primary text-center font-semibold text-sm"
-              >
-                About
-              </NavLink>
-            </li>
-
-            <li className="w-full">
-              <NavLink
-                onClick={() => setShowMenu(false)}
-                to="/contact"
-                className="block px-6 py-3 rounded-full bg-primary/10 text-primary text-center font-semibold text-sm"
-              >
-                Contact
-              </NavLink>
-            </li>
+        {/* Desktop navigation */}
+        <nav aria-label="Primary" className="hidden md:block">
+          <ul className="flex items-center gap-1">
+            <li><NavLink to="/" end className={navLinkClass}>Home</NavLink></li>
+            <li><NavLink to="/doctors" className={navLinkClass}>Find doctors</NavLink></li>
+            <li><NavLink to="/about" className={navLinkClass}>About</NavLink></li>
+            <li><NavLink to="/contact" className={navLinkClass}>Contact</NavLink></li>
           </ul>
+        </nav>
+
+        {/* Right-hand actions */}
+        <div className="flex items-center gap-2 sm:gap-3">
+          {token ? (
+            <div className="relative" ref={userMenuRef}>
+              <button
+                type="button"
+                onClick={() => setUserMenuOpen((open) => !open)}
+                aria-expanded={userMenuOpen}
+                aria-haspopup="menu"
+                aria-controls="account-menu"
+                className="flex items-center gap-2 rounded-full border border-line bg-white py-1 pl-1 pr-3 text-sm font-medium text-ink transition-colors hover:bg-slate-50"
+              >
+                <img
+                  src={userData?.image || assets.profile_pic}
+                  alt=""
+                  className="h-8 w-8 rounded-full border border-line object-cover"
+                />
+                <span className="hidden max-w-[7rem] truncate sm:inline">{firstName}</span>
+                <img
+                  src={assets.dropdown_icon}
+                  alt=""
+                  aria-hidden="true"
+                  className={`h-2.5 w-2.5 transition-transform ${userMenuOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+
+              {userMenuOpen && (
+                <div
+                  id="account-menu"
+                  role="menu"
+                  aria-label="Account"
+                  className="absolute right-0 mt-2 w-56 rounded-2xl border border-line bg-white p-2 shadow-card"
+                >
+                  <Link role="menuitem" to="/my-profile" className="block rounded-xl px-3 py-2.5 text-sm text-ink hover:bg-slate-50">
+                    My profile
+                  </Link>
+                  <Link role="menuitem" to="/my-appointments" className="block rounded-xl px-3 py-2.5 text-sm text-ink hover:bg-slate-50">
+                    My appointments
+                  </Link>
+                  <Link role="menuitem" to="/my-messages" className="block rounded-xl px-3 py-2.5 text-sm text-ink hover:bg-slate-50">
+                    My messages
+                  </Link>
+                  <hr className="my-1.5 border-line" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={handleLogout}
+                    className="block w-full rounded-xl px-3 py-2.5 text-left text-sm text-red-700 hover:bg-red-50"
+                  >
+                    Sign out
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="hidden items-center gap-2 md:flex">
+              <Link to="/login" className="btn-ghost">Sign in</Link>
+              <Link to="/login" state={{ mode: "Sign Up" }} className="btn-primary">Create account</Link>
+            </div>
+          )}
+
+          {/* Mobile menu trigger */}
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-label="Open navigation menu"
+            aria-expanded={menuOpen}
+            aria-controls="mobile-menu"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line text-ink md:hidden"
+          >
+            <img src={assets.menu_icon} alt="" aria-hidden="true" className="h-5 w-5" />
+          </button>
         </div>
       </div>
-    </div>
+
+      {/* Mobile drawer */}
+      {menuOpen && (
+        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
+          <button
+            type="button"
+            aria-label="Close navigation menu"
+            onClick={() => setMenuOpen(false)}
+            className="absolute inset-0 h-full w-full cursor-default bg-ink/40"
+            tabIndex={-1}
+          />
+          <div
+            id="mobile-menu"
+            className="absolute inset-y-0 right-0 flex w-[min(20rem,88vw)] flex-col bg-white shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-line px-5 py-4">
+              <img src={assets.logo} alt="CareOS" className="h-10 w-auto" />
+              <button
+                type="button"
+                onClick={() => setMenuOpen(false)}
+                aria-label="Close navigation menu"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line"
+              >
+                <img src={assets.cross_icon} alt="" aria-hidden="true" className="h-4 w-4" />
+              </button>
+            </div>
+
+            <nav aria-label="Mobile" className="flex-1 overflow-y-auto px-4 py-5">
+              <ul className="flex flex-col gap-1">
+                <li><NavLink to="/" end className={mobileLinkClass}>Home</NavLink></li>
+                <li><NavLink to="/doctors" className={mobileLinkClass}>Find doctors</NavLink></li>
+                <li><NavLink to="/about" className={mobileLinkClass}>About</NavLink></li>
+                <li><NavLink to="/contact" className={mobileLinkClass}>Contact</NavLink></li>
+                <li><NavLink to="/careers" className={mobileLinkClass}>Careers</NavLink></li>
+              </ul>
+
+              <div className="mt-6 border-t border-line pt-5">
+                {token ? (
+                  <ul className="flex flex-col gap-1">
+                    <li><NavLink to="/my-profile" className={mobileLinkClass}>My profile</NavLink></li>
+                    <li><NavLink to="/my-appointments" className={mobileLinkClass}>My appointments</NavLink></li>
+                    <li><NavLink to="/my-messages" className={mobileLinkClass}>My messages</NavLink></li>
+                    <li>
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="block w-full rounded-xl px-4 py-3 text-left text-sm font-semibold text-red-700 hover:bg-red-50"
+                      >
+                        Sign out
+                      </button>
+                    </li>
+                  </ul>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    <Link to="/login" className="btn-secondary w-full">Sign in</Link>
+                    <Link to="/login" state={{ mode: "Sign Up" }} className="btn-primary w-full">
+                      Create account
+                    </Link>
+                  </div>
+                )}
+              </div>
+            </nav>
+          </div>
+        </div>
+      )}
+    </header>
   );
 };
 
 export default Navbar;
-

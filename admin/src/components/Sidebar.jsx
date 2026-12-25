@@ -1,146 +1,55 @@
-import React, { useContext } from 'react'
-import { AdminContext } from '../context/AdminContext'
-import { DoctorContext } from '../context/DoctorContext'
-import { NavLink } from 'react-router-dom'
-import { assets } from '../assets/assets'
+import { useContext } from "react";
+import { NavLink } from "react-router-dom";
+import { AdminContext } from "../context/AdminContext";
+import { DoctorContext } from "../context/DoctorContext";
+import { assets } from "../assets/assets";
+
+const adminLinks = [
+  { to: "/admin-dashboard", label: "Dashboard", icon: assets.home_icon, end: true },
+  { to: "/all-appointments", label: "Appointments", icon: assets.appointment_icon },
+  { to: "/add-doctor", label: "Add doctor", icon: assets.add_icon },
+  { to: "/doctor-list", label: "Doctors", icon: assets.people_icon },
+  { to: "/messages", label: "Messages", icon: assets.appointments_icon },
+  { to: "/reviews", label: "Reviews", icon: assets.list_icon },
+];
+
+const doctorLinks = [
+  { to: "/doctor-dashboard", label: "Dashboard", icon: assets.home_icon, end: true },
+  { to: "/doctor-appointments", label: "Appointments", icon: assets.appointment_icon },
+  { to: "/doctor-profile", label: "Profile", icon: assets.people_icon },
+];
+
+const linkClass = ({ isActive }) =>
+  `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors md:px-4 ${
+    isActive ? "bg-primary-50 text-primary" : "text-muted hover:bg-slate-50 hover:text-ink"
+  }`;
 
 const Sidebar = () => {
-  const { aToken } = useContext(AdminContext)
-  const { dToken } = useContext(DoctorContext)
+  const { aToken } = useContext(AdminContext);
+  const { dToken } = useContext(DoctorContext);
+
+  if (!aToken && !dToken) return null;
+
+  const links = aToken ? adminLinks : doctorLinks;
 
   return (
-    <div className='min-h-screen bg-white border-r'>
+    <nav
+      aria-label={aToken ? "Admin navigation" : "Doctor navigation"}
+      className="sticky top-[65px] h-[calc(100vh-65px)] w-16 shrink-0 overflow-y-auto border-r border-line bg-white px-2 py-4 md:w-60 md:px-3"
+    >
+      <ul className="flex flex-col gap-1">
+        {links.map((item) => (
+          <li key={item.to}>
+            <NavLink to={item.to} end={item.end} className={linkClass}>
+              <img src={item.icon} alt="" aria-hidden="true" className="h-5 w-5 shrink-0" />
+              <span className="hidden md:inline">{item.label}</span>
+              <span className="sr-only md:hidden">{item.label}</span>
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+};
 
-      {/* ------------------------ ADMIN SIDEBAR ------------------- */}
-      {aToken && (
-        <ul className='text-[#515151] mt-5'>
-
-          <NavLink
-            to={"/admin-dashboard"}
-            className={({ isActive }) =>
-              `flex items-center gap-3 py-3.5 px-3 md:px-9 md:min-w-72 cursor-pointer ${
-                isActive
-                  ? 'bg-[#F2F3FF] border-r-4 border-primary'
-                  : 'hover:bg-gray-100'
-              }`
-            }
-          >
-            <img src={assets.home_icon} alt="Dashboard" />
-            <p className='hidden md:block'>Dashboard</p>
-          </NavLink>
-
-          <NavLink
-            to={"/all-appointments"}
-            className={({ isActive }) =>
-              `flex items-center gap-3 py-3.5 px-3 md:px-9 md:min-w-72 cursor-pointer ${
-                isActive
-                  ? 'bg-[#F2F3FF] border-r-4 border-primary'
-                  : 'hover:bg-gray-100'
-              }`
-            }
-          >
-            <img src={assets.appointment_icon} alt="Appointments" />
-            <p className='hidden md:block'>Appointments</p>
-          </NavLink>
-
-          <NavLink
-            to={"/add-doctor"}
-            className={({ isActive }) =>
-              `flex items-center gap-3 py-3.5 px-3 md:px-9 md:min-w-72 cursor-pointer ${
-                isActive
-                  ? 'bg-[#F2F3FF] border-r-4 border-primary'
-                  : 'hover:bg-gray-100'
-              }`
-            }
-          >
-            <img src={assets.add_icon} alt="Add Doctor" />
-            <p className='hidden md:block'>Add Doctor</p>
-          </NavLink>
-
-          <NavLink
-            to={"/doctor-list"}
-            className={({ isActive }) =>
-              `flex items-center gap-3 py-3.5 px-3 md:px-9 md:min-w-72 cursor-pointer ${
-                isActive
-                  ? 'bg-[#F2F3FF] border-r-4 border-primary'
-                  : 'hover:bg-gray-100'
-              }`
-            }
-          >
-            <img src={assets.people_icon} alt="Doctors List" />
-            <p className='hidden md:block'>Doctors List</p>
-          </NavLink>
-
-          {/* Messages only for Admin */}
-          <NavLink
-            to={"/messages"}
-            className={({ isActive }) =>
-              `flex items-center gap-3 py-3.5 px-3 md:px-9 md:min-w-72 cursor-pointer ${
-                isActive
-                  ? 'bg-[#F2F3FF] border-r-4 border-primary'
-                  : 'hover:bg-gray-100'
-              }`
-            }
-          >
-            <img src={assets.appointment_icon} alt="Messages" />
-            <p className='hidden md:block'>Messages</p>
-          </NavLink>
-
-        </ul>
-      )}
-
-      {/* ----------------- DOCTOR SIDEBAR ---------------------- */}
-      {dToken && (
-        <ul className='text-[#515151] mt-5'>
-
-          <NavLink
-            to={"/doctor-dashboard"}
-            className={({ isActive }) =>
-              `flex items-center gap-3 py-3.5 px-3 md:px-9 md:min-w-72 cursor-pointer ${
-                isActive
-                  ? 'bg-[#F2F3FF] border-r-4 border-primary'
-                  : 'hover:bg-gray-100'
-              }`
-            }
-          >
-            <img src={assets.home_icon} alt="Dashboard" />
-            <p className='hidden md:block'>Dashboard</p>
-          </NavLink>
-
-          <NavLink
-            to={"/doctor-appointments"}
-            className={({ isActive }) =>
-              `flex items-center gap-3 py-3.5 px-3 md:px-9 md:min-w-72 cursor-pointer ${
-                isActive
-                  ? 'bg-[#F2F3FF] border-r-4 border-primary'
-                  : 'hover:bg-gray-100'
-              }`
-            }
-          >
-            <img src={assets.appointment_icon} alt="Appointments" />
-            <p className='hidden md:block'>Appointments</p>
-          </NavLink>
-
-          <NavLink
-            to={"/doctor-profile"}
-            className={({ isActive }) =>
-              `flex items-center gap-3 py-3.5 px-3 md:px-9 md:min-w-72 cursor-pointer ${
-                isActive
-                  ? 'bg-[#F2F3FF] border-r-4 border-primary'
-                  : 'hover:bg-gray-100'
-              }`
-            }
-          >
-            <img src={assets.people_icon} alt="Profile" />
-            <p className='hidden md:block'>Profile</p>
-          </NavLink>
-
-        </ul>
-      )}
-
-    </div>
-  )
-}
-
-export default Sidebar
-
+export default Sidebar;

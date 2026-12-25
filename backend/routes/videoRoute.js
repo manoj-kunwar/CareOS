@@ -1,4 +1,3 @@
-// videoRoute.js  —  Backend
 import express from "express";
 import {
   getUserVideoToken,
@@ -8,19 +7,16 @@ import {
 } from "../controllers/videoController.js";
 import authUser from "../middlewares/authUser.js";
 import authDoctor from "../middlewares/authDoctor.js";
+import { authAny } from "../middlewares/auth.js";
 
 const videoRouter = express.Router();
 
-// Patient gets a token
+// Short-lived room credentials, issued only to the patient or doctor on the appointment.
 videoRouter.post("/token/user", authUser, getUserVideoToken);
-
-// Doctor gets a token
 videoRouter.post("/token/doctor", authDoctor, getDoctorVideoToken);
 
-// Log call after it ends (either side can call this)
-videoRouter.post("/log", logCallHistory);
-
-// Get call history for an appointment
-videoRouter.get("/history/:appointmentId", getCallHistory);
+// Either participant (or an admin) can log and read call history.
+videoRouter.post("/log", authAny, logCallHistory);
+videoRouter.get("/history/:appointmentId", authAny, getCallHistory);
 
 export default videoRouter;

@@ -3,13 +3,62 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Prescripto - Book top doctors easily online.">
-    <meta name="theme-color" content="#5f6FFF" />
-    <title>CareOS</title>
+    <meta name="theme-color" content="#2563eb" />
+    <title>CareOS — Book online doctor appointments and video consultations</title>
+    <meta
+      name="description"
+      content="Find verified specialists, pick a time that suits you and book an appointment in minutes. CareOS keeps your appointments, messages and doctor reviews in one place."
+    />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://doctor-and-patient.vercel.app/" />
     <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/favicon.png" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="CareOS" />
+    <meta property="og:title" content="CareOS — Book online doctor appointments and video consultations" />
+    <meta
+      property="og:description"
+      content="Find verified specialists, pick a time that suits you and book an appointment in minutes."
+    />
+    <meta property="og:url" content="https://doctor-and-patient.vercel.app/" />
+    <meta property="og:image" content="https://doctor-and-patient.vercel.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="en_IN" />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="CareOS — Book online doctor appointments and video consultations" />
+    <meta
+      name="twitter:description"
+      content="Find verified specialists, pick a time that suits you and book an appointment in minutes."
+    />
+    <meta name="twitter:image" content="https://doctor-and-patient.vercel.app/og-image.png" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "CareOS",
+        "url": "https://doctor-and-patient.vercel.app/",
+        "description": "Book online doctor appointments and join video consultations.",
+        "potentialAction": {
+          "@type": "SearchAction",
+          "target": "https://doctor-and-patient.vercel.app/doctors?search={search_term_string}",
+          "query-input": "required name=search_term_string"
+        }
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <p style="font-family: system-ui, sans-serif; padding: 2rem; text-align: center">
+        CareOS needs JavaScript enabled to book appointments and join video consultations.
+      </p>
+    </noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

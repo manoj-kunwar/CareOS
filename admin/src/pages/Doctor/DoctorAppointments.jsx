@@ -1,29 +1,39 @@
-import React, { useContext, useEffect, useState } from "react";
-import { DoctorContext } from "../../context/DoctorContext";
-import { AppContext } from "../../context/AppContext";
-import { assets } from "../../assets/assets";
+import { Suspense, lazy, useContext, useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
-import VideoCallRoom from "../../components/VideoCallRoom";
+import { DoctorContext } from "../../context/DoctorContext";
+import { AppContext } from "../../context/AppContext";
+import { apiError } from "../../context/api";
+const VideoCallRoom = lazy(() => import("../../components/VideoCallRoom"));
 
-const fmtDuration = (s) => `${Math.floor(s / 60)}m ${s % 60}s`;
+const fmtDuration = (seconds) => `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+
+const statusClass = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold";
 
 const DoctorAppointments = () => {
   const {
-    dToken, appointments, getAppointments,
-    completeAppointment, cancelAppointment, backendUrl,
+    dToken,
+    appointments,
+    getAppointments,
+    completeAppointment,
+    cancelAppointment,
+    backendUrl,
   } = useContext(DoctorContext);
-  const { calculateAge, slotDateFormate, currency } = useContext(AppContext);
+  const { calculateAge, slotDateFormat, currency } = useContext(AppContext);
 
-  const [callData,    setCallData]    = useState(null);
-  const [historyMap,  setHistoryMap]  = useState({});
+  const [callData, setCallData] = useState(null);
+  const [historyMap, setHistoryMap] = useState({});
   const [openHistory, setOpenHistory] = useState(null);
-  const [search,      setSearch]      = useState("");
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("all");
+  const [busyId, setBusyId] = useState("");
 
-  useEffect(() => { if (dToken) getAppointments(); }, [dToken]);
+  useEffect(() => {
+    if (dToken) getAppointments();
+  }, [dToken, getAppointments]);
 
-  // ── Start call ──
   const startCall = async (appointmentId) => {
+    setBusyId(appointmentId);
     try {
       const { data } = await axios.post(
         `${backendUrl}/api/video/token/doctor`,
@@ -31,20 +41,30 @@ const DoctorAppointments = () => {
         { headers: { dtoken: dToken } }
       );
       if (data.success) setCallData(data);
-      else toast.error(data.message);
-    } catch (e) { toast.error(e.message); }
+      else toast.error(data.message || "Could not start the video call.");
+    } catch (error) {
+      toast.error(apiError(error, "Could not start the video call."));
+    } finally {
+      setBusyId("");
+    }
   };
 
-  // ── Load call history ──
   const loadHistory = async (appointmentId) => {
-    if (openHistory === appointmentId) { setOpenHistory(null); return; }
+    if (openHistory === appointmentId) {
+      setOpenHistory(null);
+      return;
+    }
     try {
-      const { data } = await axios.get(`${backendUrl}/api/video/history/${appointmentId}`);
+      const { data } = await axios.get(`${backendUrl}/api/video/history/${appointmentId}`, {
+        headers: { dtoken: dToken },
+      });
       if (data.success) {
-        setHistoryMap((p) => ({ ...p, [appointmentId]: data.callHistory }));
+        setHistoryMap((previous) => ({ ...previous, [appointmentId]: data.callHistory || [] }));
         setOpenHistory(appointmentId);
       }
-    } catch (_) {}
+    } catch (error) {
+      toast.error(apiError(error, "Could not load call history."));
+    }
   };
 
   const handleCallEnd = ({ duration }) => {
@@ -53,199 +73,201 @@ const DoctorAppointments = () => {
     getAppointments();
   };
 
-  // ── Filter ──
-  const filtered = appointments.filter((a) =>
-    a.userData?.name?.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return appointments.filter((item) => {
+      const matches = !query || item.userData?.name?.toLowerCase().includes(query);
+      const state =
+        status === "all" ||
+        (status === "upcoming" && !item.cancelled && !item.isCompleted) ||
+        (status === "completed" && item.isCompleted) ||
+        (status === "cancelled" && item.cancelled);
+      return matches && state;
+    });
+  }, [appointments, search, status]);
 
-  // ── Full-screen call ──
+  const runAction = async (id, action) => {
+    setBusyId(id);
+    await action(id);
+    setBusyId("");
+  };
+
   if (callData) {
     return (
-      <VideoCallRoom
-        tokenData={callData}
-        role="doctor"
-        backendUrl={backendUrl}
-        authToken={dToken}
-        onEnd={handleCallEnd}
-      />
+      <Suspense
+        fallback={
+          <div role="status" aria-live="polite" className="flex min-h-[50vh] items-center justify-center">
+            <span className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+            <span className="sr-only">Starting video call…</span>
+          </div>
+        }
+      >
+        <VideoCallRoom
+          tokenData={callData}
+          role="doctor"
+          backendUrl={backendUrl}
+          authToken={dToken}
+          onEnd={handleCallEnd}
+        />
+      </Suspense>
     );
   }
 
   return (
-    <div className="p-6 bg-slate-50 min-h-screen">
-
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6 flex-wrap gap-4">
+    <div className="mx-auto max-w-6xl">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-800">All Appointments</h1>
-          <p className="text-xs text-slate-400 mt-0.5">{filtered.length} records</p>
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Appointments</h1>
+          <p className="mt-1 text-sm text-muted">Start video consultations and update the status of each booking.</p>
         </div>
+        <span className="rounded-full border border-line bg-white px-3.5 py-1 text-xs font-semibold text-muted">
+          {filtered.length} of {appointments.length}
+        </span>
+      </header>
 
-        {/* Search */}
-        <div className="relative">
-          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-          </svg>
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="flex-1">
+          <label htmlFor="doctor-appointment-search" className="sr-only">Search by patient name</label>
           <input
-            type="text"
-            placeholder="Search patient…"
+            id="doctor-appointment-search"
+            type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 pr-4 py-2 border border-slate-200 rounded-xl text-sm outline-none focus:border-primary bg-white w-56"
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search by patient name…"
+            className="input"
           />
+        </div>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by status">
+          {["all", "upcoming", "completed", "cancelled"].map((item) => (
+            <button
+              key={item}
+              type="button"
+              onClick={() => setStatus(item)}
+              aria-pressed={status === item}
+              className={`rounded-full px-4 py-2 text-sm font-semibold capitalize transition-colors ${
+                status === item
+                  ? "bg-primary text-white"
+                  : "border border-line bg-white text-muted hover:border-primary hover:text-primary"
+              }`}
+            >
+              {item}
+            </button>
+          ))}
         </div>
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-
-        {/* Column headers */}
-        <div className="hidden md:grid grid-cols-[0.4fr_2fr_1fr_1fr_2fr_1fr_1.8fr] gap-3 px-5 py-3 bg-slate-50 border-b border-slate-100">
-          {["#", "Patient", "Payment", "Age", "Date & Time", "Fees", "Actions"].map((h) => (
-            <span key={h} className="text-xs font-bold text-slate-400 uppercase tracking-widest">{h}</span>
-          ))}
+      {filtered.length === 0 ? (
+        <div className="card mt-6 px-6 py-16 text-center">
+          <p className="text-base font-semibold text-ink">No appointments found</p>
+          <p className="mt-1 text-sm text-muted">
+            {appointments.length === 0 ? "Patient bookings will appear here." : "Try a different search or filter."}
+          </p>
         </div>
-
-        <div className="max-h-[74vh] overflow-y-auto divide-y divide-slate-100">
-          {filtered.length > 0 ? (
-            filtered.map((item, idx) => (
-              <React.Fragment key={idx}>
-                {/* Main row */}
-                <div className="grid md:grid-cols-[0.4fr_2fr_1fr_1fr_2fr_1fr_1.8fr] gap-3 items-center px-5 py-3.5 hover:bg-slate-50 transition-colors duration-100">
-
-                  <span className="hidden md:block text-xs text-slate-400 font-medium">{idx + 1}</span>
-
-                  {/* Patient */}
-                  <div className="flex items-center gap-3 min-w-0">
-                    <img src={item.userData.image} alt={item.userData.name}
-                      className="w-9 h-9 rounded-xl object-cover border border-slate-200 shrink-0"/>
+      ) : (
+        <ul className="mt-6 flex flex-col gap-3">
+          {filtered.map((item) => {
+            const patient = item.userData || {};
+            const busy = busyId === item._id;
+            const history = historyMap[item._id] || [];
+            return (
+              <li key={item._id} className="card overflow-hidden">
+                <div className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="flex min-w-0 items-center gap-3">
+                    {patient.image ? (
+                      <img src={patient.image} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />
+                    ) : (
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-50 text-sm font-bold text-primary" aria-hidden="true">
+                        {patient.name?.[0]?.toUpperCase() || "P"}
+                      </span>
+                    )}
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-slate-800 truncate">{item.userData.name}</p>
+                      <p className="truncate text-sm font-semibold text-ink">{patient.name || "Patient"}</p>
+                      <p className="truncate text-xs text-muted">
+                        {calculateAge(patient.dob)} yrs · {slotDateFormat(item.slotDate)}, {item.slotTime} · {currency}{item.amount}
+                      </p>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {item.cancelled ? (
+                          <span className={`${statusClass} bg-red-50 text-red-700`}>Cancelled</span>
+                        ) : item.isCompleted ? (
+                          <span className={`${statusClass} bg-emerald-50 text-emerald-700`}>Completed</span>
+                        ) : (
+                          <span className={`${statusClass} bg-primary-50 text-primary`}>Upcoming</span>
+                        )}
+                      </div>
                     </div>
                   </div>
 
-                  {/* Payment */}
-                  <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-semibold rounded-lg border w-fit ${
-                    item.payment
-                      ? "bg-emerald-50 text-emerald-700 border-emerald-100"
-                      : "bg-amber-50 text-amber-700 border-amber-100"
-                  }`}>
-                    <span className={`w-1.5 h-1.5 rounded-full ${item.payment ? "bg-emerald-400" : "bg-amber-400"}`}/>
-                    {item.payment ? "Online" : "Cash"}
-                  </span>
-
-                  {/* Age */}
-                  <span className="hidden md:block text-sm text-slate-600">
-                    {calculateAge(item.userData.dob)} yrs
-                  </span>
-
-                  {/* Date */}
-                  <div className="flex items-center gap-2">
-                    <svg className="w-3.5 h-3.5 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                      <rect x="3" y="4" width="18" height="18" rx="3"/>
-                      <path d="M16 2v4M8 2v4M3 10h18" strokeLinecap="round"/>
-                    </svg>
-                    <span className="text-sm text-slate-600">{slotDateFormate(item.slotDate)}, {item.slotTime}</span>
-                  </div>
-
-                  {/* Fees */}
-                  <span className="text-sm font-bold text-slate-800">{currency}{item.amount}</span>
-
-                  {/* Actions */}
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    {item.cancelled ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold bg-red-50 text-red-600 border border-red-100 rounded-lg">
-                        <span className="w-1.5 h-1.5 rounded-full bg-red-400"/>Cancelled
-                      </span>
-                    ) : item.isCompleted ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-lg">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"/>Completed
-                      </span>
-                    ) : (
+                  <div className="flex shrink-0 flex-wrap items-center gap-2 lg:justify-end">
+                    {!item.cancelled && !item.isCompleted && (
                       <>
-                        {/* ── Video Call ── */}
                         <button
+                          type="button"
+                          disabled={busy}
                           onClick={() => startCall(item._id)}
-                          title="Start Video Call"
-                          className="flex items-center gap-1 px-2.5 py-1.5 bg-sky-500 hover:bg-sky-600 active:scale-95 text-white text-xs font-bold rounded-lg transition-all duration-150 shadow-sm shadow-sky-200"
+                          className="btn-primary px-4 py-2 text-xs"
                         >
-                          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                            <polygon points="23 7 16 12 23 17 23 7"/>
-                            <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
-                          </svg>
-                          Call
+                          {busy ? "Starting…" : "Start video call"}
                         </button>
-
-                        {/* ── Complete ── */}
-                        <button onClick={() => completeAppointment(item._id)} title="Complete"
-                          className="w-7 h-7 flex items-center justify-center rounded-lg border border-slate-200 hover:bg-emerald-50 hover:border-emerald-200 transition-all duration-150">
-                          <img src={assets.tick_icon} alt="Complete" className="w-4 h-4"/>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => runAction(item._id, completeAppointment)}
+                          className="btn-secondary px-4 py-2 text-xs"
+                        >
+                          Mark completed
                         </button>
-
-                        {/* ── Cancel ── */}
-                        <button onClick={() => cancelAppointment(item._id)} title="Cancel"
-                          className="w-7 h-7 flex items-center justify-center rounded-lg border border-slate-200 hover:bg-red-50 hover:border-red-200 transition-all duration-150">
-                          <img src={assets.cancel_icon} alt="Cancel" className="w-4 h-4"/>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            if (window.confirm("Cancel this appointment? The slot will be released.")) {
+                              runAction(item._id, cancelAppointment);
+                            }
+                          }}
+                          className="inline-flex items-center justify-center rounded-full border border-red-200 bg-white px-4 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 disabled:opacity-60"
+                        >
+                          Cancel
                         </button>
                       </>
                     )}
-
-                    {/* ── History ── */}
-                    <button onClick={() => loadHistory(item._id)} title="Call History"
-                      className={`w-7 h-7 flex items-center justify-center rounded-lg border transition-all duration-150 ${
-                        openHistory === item._id
-                          ? "bg-violet-50 border-violet-200 text-violet-500"
-                          : "border-slate-200 hover:bg-violet-50 hover:border-violet-200 text-slate-400 hover:text-violet-500"
-                      }`}>
-                      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3" strokeLinecap="round"/>
-                      </svg>
+                    <button
+                      type="button"
+                      onClick={() => loadHistory(item._id)}
+                      aria-expanded={openHistory === item._id}
+                      className="btn-secondary px-4 py-2 text-xs"
+                    >
+                      {openHistory === item._id ? "Hide call history" : "Call history"}
                     </button>
                   </div>
                 </div>
 
-                {/* ── History panel ── */}
                 {openHistory === item._id && (
-                  <div className="bg-slate-50 border-t border-slate-100 px-5 py-4">
-                    <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">Call History</p>
-                    {(historyMap[item._id] || []).length === 0 ? (
-                      <p className="text-xs text-slate-400">No calls recorded.</p>
+                  <div className="border-t border-line bg-surface px-4 py-4 sm:px-5">
+                    <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">Call history</h2>
+                    {history.length === 0 ? (
+                      <p className="mt-2 text-xs text-muted">No calls recorded for this appointment.</p>
                     ) : (
-                      <div className="flex flex-col gap-2">
-                        {(historyMap[item._id] || []).map((call, ci) => (
-                          <div key={ci} className="flex items-center justify-between bg-white border border-slate-200 rounded-xl px-4 py-2.5">
-                            <div className="flex items-center gap-3">
-                              <div className="w-7 h-7 rounded-lg bg-sky-50 border border-sky-100 flex items-center justify-center">
-                                <svg className="w-3.5 h-3.5 text-sky-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                  <polygon points="23 7 16 12 23 17 23 7"/>
-                                  <rect x="1" y="5" width="15" height="14" rx="2"/>
-                                </svg>
-                              </div>
-                              <div>
-                                <p className="text-xs font-semibold text-slate-700">
-                                  {new Date(call.startedAt).toLocaleDateString("en-IN", { day:"2-digit", month:"short", year:"numeric" })}
-                                  {" "}{new Date(call.startedAt).toLocaleTimeString("en-IN", { hour:"2-digit", minute:"2-digit" })}
-                                </p>
-                                <p className="text-xs text-slate-400">Initiated by {call.initiatedBy}</p>
-                              </div>
+                      <ul className="mt-2 flex flex-col gap-2">
+                        {history.map((call, index) => (
+                          <li key={`${call.startedAt}-${index}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white px-3 py-2.5">
+                            <div>
+                              <p className="text-xs font-medium text-ink">{new Date(call.startedAt).toLocaleString()}</p>
+                              <p className="mt-0.5 text-[11px] text-muted">Initiated by {call.initiatedBy}</p>
                             </div>
-                            <span className="text-xs font-bold text-emerald-600 bg-emerald-50 border border-emerald-100 px-2.5 py-0.5 rounded-lg">
+                            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
                               {fmtDuration(call.duration)}
                             </span>
-                          </div>
+                          </li>
                         ))}
-                      </div>
+                      </ul>
                     )}
                   </div>
                 )}
-              </React.Fragment>
-            ))
-          ) : (
-            <div className="flex flex-col items-center justify-center py-16 text-slate-400">
-              <p className="text-sm font-semibold">No appointments found</p>
-            </div>
-          )}
-        </div>
-      </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 };

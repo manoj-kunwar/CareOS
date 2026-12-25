@@ -1,5 +1,5 @@
 import express from "express";
-import authUser  from "../middlewares/authUser.js";
+import authUser from "../middlewares/authUser.js";
 import authAdmin from "../middlewares/authAdmin.js";
 import {
   addReview,
@@ -11,15 +11,16 @@ import {
   adminDeleteReview,
 } from "../controllers/reviewController.js";
 
-const reviersRouter = express.Router();
+const reviewsRouter = express.Router();
 
-reviersRouter.post("/add",          authUser,  addReview);
-reviersRouter.get("/:doctorId",               getReviews);
-reviersRouter.put("/:id",           authUser,  editReview);
-reviersRouter.delete("/:id",        authUser,  deleteReview);
+// Admin routes must be declared before "/:doctorId" style routes.
+reviewsRouter.get("/admin/all", authAdmin, adminGetAllReviews);
+reviewsRouter.post("/admin/toggle", authAdmin, adminToggleReview);
+reviewsRouter.delete("/admin/:id", authAdmin, adminDeleteReview);
 
-reviersRouter.get("/admin/all",     authAdmin, adminGetAllReviews);
-reviersRouter.post("/admin/toggle", authAdmin, adminToggleReview);
-reviersRouter.delete("/admin/:id",  authAdmin, adminDeleteReview);
+reviewsRouter.post("/add", authUser, addReview);
+reviewsRouter.get("/:doctorId", getReviews);
+reviewsRouter.put("/:id", authUser, editReview);
+reviewsRouter.delete("/:id", authUser, deleteReview);
 
-export default reviersRouter;
+export default reviewsRouter;

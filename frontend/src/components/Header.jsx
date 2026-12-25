@@ -1,194 +1,145 @@
-import React, { useContext, useState } from "react";
-import { assets } from "../assets/assets";
+import { useContext, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { assets, specialities } from "../assets/assets";
 import { AppContext } from "../context/AppContext";
-import { useNavigate } from "react-router-dom";
+import { usePageMeta } from "../hooks/usePageMeta";
+
+const quickSpecialities = ["Cardiologist", "Dermatologist", "Neurologist", "Pediatricians"];
 
 const Header = () => {
-  const { token, userData } = useContext(AppContext);
+  const { token, userData, doctors, doctorsLoading } = useContext(AppContext);
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
 
-  const specialities = [
-    "General physician",
-    "Gynecologist",
-    "Dermatologist",
-    "Pediatricians",
-    "Neurologist",
-    "Gastroenterologist",
-    "Cardiologist",
-    "Ophthalmologist",
-    "Orthopedic",
-    "Pathologist",
-    "Pulmonologist",
-    "Urologist",
-  ];
+  usePageMeta({
+    title: "Book online doctor appointments and video consultations",
+    description:
+      "Find a specialist, pick a time that suits you and book an appointment in minutes. CareOS keeps your appointments, messages and doctor reviews in one place.",
+    path: "/",
+  });
 
-  const handleSearch = () => {
+  const handleSearch = (event) => {
+    event.preventDefault();
     const query = searchQuery.trim();
-    if (!query) return;
+    if (!query) {
+      navigate("/doctors");
+      return;
+    }
 
-    // If query matches a speciality, go to that speciality route
-    const matchedSpec = specialities.find((s) =>
-      s.toLowerCase().includes(query.toLowerCase())
+    const matched = specialities.find((item) =>
+      item.toLowerCase().includes(query.toLowerCase())
     );
 
-    if (matchedSpec) {
-      navigate(`/doctors/${matchedSpec}`);
+    if (matched) {
+      navigate(`/doctors/${encodeURIComponent(matched)}`);
     } else {
-      // Otherwise pass as ?search= so Doctors page can pick it up
       navigate(`/doctors?search=${encodeURIComponent(query)}`);
     }
   };
 
-  const handleKeyDown = (e) => {
-    if (e.key === "Enter") handleSearch();
-  };
+  const stats = [
+    { value: doctorsLoading ? "…" : doctors.length, label: "Specialists listed" },
+    { value: specialities.length, label: "Specialities covered" },
+    { value: "24/7", label: "Book appointments online" },
+    { value: "Video", label: "Online consultations" },
+  ];
 
   return (
     <>
-      {/* ── Hero Section ── */}
-      <section className="w-full bg-gradient-to-br from-[#f0f7ff] via-[#edf4f7] to-[#e8f5f0] relative overflow-hidden">
-        <div className="min-h-[80vh] max-w-screen-xl mx-auto flex flex-col md:flex-row items-center mt-16 px-6 md:px-12 lg:px-20 gap-8">
+      <section className="relative overflow-hidden border-b border-line bg-gradient-to-b from-primary-50 via-white to-surface">
+        <div className="container-page grid items-center gap-10 py-14 lg:grid-cols-2 lg:gap-14 lg:py-20">
+          <div className="flex flex-col items-start">
+            <p className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-1.5 text-xs font-semibold text-muted shadow-sm">
+              <span className="h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
+              Online doctor appointments
+            </p>
 
-          {/* ── Left ── */}
-          <div className="md:w-1/2 flex flex-col items-start justify-center gap-5 py-12">
-
-            {/* Badge */}
-            <div className="flex items-center gap-2 bg-white text-gray-600 text-xs font-semibold px-4 py-2 rounded-full border border-gray-100 shadow-sm w-fit">
-              <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
-              Now available worldwide
-            </div>
-
-            {/* Heading */}
-            <h1 className="text-4xl md:text-5xl lg:text-[3.2rem] font-bold leading-[1.15] tracking-tight text-slate-900">
-              The place where <br />
-              <span className="text-blue-600">doctors listen</span> —{" "}
-              <br className="hidden md:block" />
-              to you
+            <h1 className="mt-5 text-4xl font-bold leading-[1.1] tracking-tight text-ink sm:text-5xl">
+              Find the right doctor.
+              <span className="block text-primary">Book in minutes.</span>
             </h1>
 
-            {/* Subtext */}
-            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-              <img
-                className="w-24 drop-shadow-sm flex-shrink-0"
-                src={assets.group_profiles}
-                alt="profiles"
-              />
-              <p className="text-sm text-gray-500 leading-relaxed max-w-md">
-                Connect with top-rated doctors through video consultations,
-                instant appointment booking, and digital prescriptions — all in
-                one place. Trusted healthcare, available anytime.
-              </p>
-            </div>
+            <p className="mt-5 max-w-xl text-base leading-7 text-muted">
+              Browse specialists, choose a time that works for you and manage
+              every consultation from one calm, simple place. New patients can
+              create an account in seconds.
+            </p>
 
-            {/* Search Bar */}
-            <div className="w-full max-w-xl mt-1">
-              <div className="flex items-center bg-white rounded-full border border-gray-200 shadow-sm px-5 py-1.5 gap-2 focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100 transition-all">
-                <svg
-                  className="w-4 h-4 text-gray-400 flex-shrink-0"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"
-                  />
+            <form onSubmit={handleSearch} role="search" className="mt-7 w-full max-w-xl">
+              <label htmlFor="hero-search" className="sr-only">
+                Search doctors by name, speciality or symptom
+              </label>
+              <div className="flex items-center gap-2 rounded-full border border-line bg-white p-1.5 pl-4 shadow-card transition focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 sm:pl-5">
+                <svg className="h-4 w-4 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="M21 21l-4.35-4.35" strokeLinecap="round" />
                 </svg>
                 <input
-                  type="text"
+                  id="hero-search"
+                  type="search"
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  placeholder="Search doctors, specialties, symptoms..."
-                  className="flex-1 outline-none text-sm text-gray-700 py-2 bg-transparent placeholder-gray-400"
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder="Search speciality, doctor or symptom"
+                  className="min-w-0 flex-1 bg-transparent py-2 text-sm text-ink placeholder:text-slate-400 focus:outline-none"
                 />
-                {searchQuery && (
-                  <button
-                    onClick={() => setSearchQuery("")}
-                    className="text-gray-300 hover:text-gray-500 text-xl leading-none mr-1 transition"
-                  >
-                    ×
-                  </button>
-                )}
-                <button
-                  onClick={handleSearch}
-                  className="bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-sm font-medium px-5 py-2 rounded-full transition-all duration-200"
-                >
+                <button type="submit" className="btn-primary shrink-0 px-5 py-2">
                   Search
                 </button>
               </div>
 
-              {/* Quick suggestion pills */}
-              <div className="flex flex-wrap gap-2 mt-3 px-1">
-                {["Cardiologist", "Dermatologist", "Neurologist", "Pediatricians"].map((s) => (
-                  <button
-                    key={s}
-                    onClick={() => navigate(`/doctors/${s}`)}
-                    className="text-xs text-gray-500 hover:text-blue-600 bg-white hover:bg-blue-50 border border-gray-200 hover:border-blue-300 px-3 py-1 rounded-full transition-all"
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-muted">Popular:</span>
+                {quickSpecialities.map((item) => (
+                  <Link
+                    key={item}
+                    to={`/doctors/${encodeURIComponent(item)}`}
+                    className="rounded-full border border-line bg-white px-3 py-1 text-xs font-medium text-muted transition hover:border-primary hover:text-primary"
                   >
-                    {s}
-                  </button>
+                    {item}
+                  </Link>
                 ))}
               </div>
-            </div>
+            </form>
 
-            {/* CTA */}
-            <div className="flex items-center gap-3 mt-1">
-              <button
-                onClick={() => navigate(token && userData ? "/doctors" : "/login")}
-                className={`flex items-center gap-2 px-6 py-3 rounded-full text-sm font-semibold transition-all duration-200 active:scale-95 ${
-                  token && userData
-                    ? "bg-white text-blue-600 border border-blue-200 hover:bg-blue-50 shadow-sm"
-                    : "bg-blue-600 text-white hover:bg-blue-700 shadow-md hover:shadow-lg"
-                }`}
-              >
-                {token && userData ? "Book Appointment" : "Create Account"}
-                <img className="w-3" src={assets.arrow_icon} alt="arrow" />
-              </button>
-
-              {!(token && userData) && (
-                <button
-                  onClick={() => navigate("/doctors")}
-                  className="text-sm text-gray-500 hover:text-blue-600 font-medium underline underline-offset-2 transition"
-                >
-                  Browse doctors →
-                </button>
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              {token && userData ? (
+                <Link to="/doctors" className="btn-primary px-6 py-3">
+                  Book an appointment
+                </Link>
+              ) : (
+                <>
+                  <Link to="/login" state={{ mode: "Sign Up" }} className="btn-primary px-6 py-3">
+                    Create account
+                  </Link>
+                  <Link to="/doctors" className="btn-secondary px-6 py-3">
+                    Browse doctors
+                  </Link>
+                </>
               )}
             </div>
           </div>
 
-          {/* ── Right ── */}
-          <div className="md:w-1/2 flex justify-center items-end h-[440px] md:h-[520px]">
-            <img
-              className="w-full max-w-[640px] h-full object-contain object-bottom select-none"
-              src={assets.header_img}
-              alt="Doctor"
-            />
+          <div className="relative">
+            <div className="flex items-center justify-center rounded-[2rem] bg-white p-6 shadow-card ring-1 ring-line sm:p-10">
+              <img
+                src={assets.header_img}
+                alt="Illustration of a doctor ready for an online consultation"
+                width="734"
+                height="596"
+                fetchPriority="high"
+                className="h-auto w-full max-w-md select-none object-contain"
+              />
+            </div>
           </div>
         </div>
-
-        {/* Bottom divider */}
-        <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-gray-200 to-transparent" />
       </section>
 
-      {/* ── Stats Bar ── */}
-      <section className="w-full bg-blue-600 py-5">
-        <div className="max-w-screen-xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-6 px-6 md:px-12">
-          {[
-            { icon: "🩺", value: "500+", label: "Specialist Doctors" },
-            { icon: "😊", value: "50K+", label: "Happy Patients" },
-            { icon: "⭐", value: "4.8", label: "Average Rating" },
-            { icon: "🕒", value: "24/7", label: "Support Available" },
-          ].map((stat) => (
-            <div key={stat.label} className="flex items-center gap-3 justify-center">
-              <span className="text-2xl">{stat.icon}</span>
-              <div>
-                <p className="text-white font-bold text-lg leading-tight">{stat.value}</p>
-                <p className="text-blue-100 text-xs font-medium">{stat.label}</p>
-              </div>
+      <section aria-label="CareOS at a glance" className="bg-ink py-8 text-white">
+        <div className="container-page grid grid-cols-2 gap-6 md:grid-cols-4">
+          {stats.map((stat) => (
+            <div key={stat.label}>
+              <p className="text-2xl font-bold leading-tight">{stat.value}</p>
+              <p className="mt-1 text-xs font-medium text-slate-300">{stat.label}</p>
             </div>
           ))}
         </div>

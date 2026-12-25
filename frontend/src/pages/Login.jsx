@@ -1,228 +1,230 @@
-import React, { useState, useContext, useEffect } from "react";
-import { AppContext } from "../context/AppContext";
+import { useContext, useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
-import { useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { AppContext } from "../context/AppContext";
 import { assets } from "../assets/assets";
+import { usePageMeta } from "../hooks/usePageMeta";
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const points = [
+  "Book appointments with specialists",
+  "Join consultations over video",
+  "Track appointments and messages in one place",
+];
 
 const Login = () => {
   const { backendUrl, token, setToken } = useContext(AppContext);
   const navigate = useNavigate();
+  const location = useLocation();
+  const redirectTo = location.state?.from || "/";
 
-  const [state, setState] = useState("Login");
+  const [mode, setMode] = useState(location.state?.mode === "Sign Up" ? "Sign Up" : "Login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState({});
 
-  const isSignUp = state === "Sign Up";
+  const isSignUp = mode === "Sign Up";
 
-  // Dynamic theme colors
-  const themeColor = isSignUp ? "bg-emerald-600" : "bg-blue-600";
-  const themeHover = isSignUp ? "hover:bg-emerald-700" : "hover:bg-blue-700";
-  const rightPanelColor = isSignUp ? "bg-emerald-600" : "bg-blue-600";
-  const textColor = isSignUp ? "text-emerald-600" : "text-blue-600";
+  usePageMeta({
+    title: isSignUp ? "Create your CareOS account" : "Sign in to CareOS",
+    description: "Sign in or create a CareOS account to book appointments and join video consultations with verified specialists.",
+    path: "/login",
+    noindex: true,
+  });
+
+  useEffect(() => {
+    if (token) navigate(redirectTo, { replace: true });
+  }, [token, navigate, redirectTo]);
+
+  const validate = () => {
+    const next = {};
+    if (isSignUp && name.trim().length < 2) next.name = "Please enter your full name.";
+    if (!EMAIL_PATTERN.test(email.trim())) next.email = "Please enter a valid email address.";
+    if (password.length < 8) next.password = "Password must be at least 8 characters.";
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
 
   const onSubmitHandler = async (event) => {
     event.preventDefault();
+    if (!validate()) return;
+
+    setLoading(true);
     try {
-      setLoading(true);
+      const endpoint = isSignUp ? "/api/user/register" : "/api/user/login";
+      const body = isSignUp
+        ? { name: name.trim(), email: email.trim(), password }
+        : { email: email.trim(), password };
+      const { data } = await axios.post(`${backendUrl}${endpoint}`, body);
 
-      if (isSignUp) {
-        const { data } = await axios.post(
-          backendUrl + "/api/user/register",
-          { name, password, email }
-        );
-
-        if (data.success) {
-          localStorage.setItem("token", data.token);
-          setToken(data.token);
-        } else {
-          toast.error(data.message);
-        }
+      if (data.success) {
+        setToken(data.token);
+        toast.success(isSignUp ? "Account created. Welcome to CareOS!" : "Welcome back!");
+        navigate(redirectTo, { replace: true });
       } else {
-        const { data } = await axios.post(
-          backendUrl + "/api/user/login",
-          { password, email }
-        );
-
-        if (data.success) {
-          localStorage.setItem("token", data.token);
-          setToken(data.token);
-        } else {
-          toast.error(data.message);
-        }
+        toast.error(data.message || "Something went wrong. Please try again.");
       }
     } catch (error) {
-      toast.error(error.message);
+      toast.error(error?.response?.data?.message || "Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => {
-    if (token) navigate("/");
-  }, [token]);
-
-  const features = isSignUp
-    ? [
-        "Book appointments instantly",
-        "Track your health history",
-        "Get reminders & updates",
-      ]
-    : [
-        "Access your appointments",
-        "Manage your health profile",
-        "Secure & private always",
-      ];
+  const inputClass = (field) =>
+    `input ${errors[field] ? "border-red-400 focus:border-red-500 focus:ring-red-100" : ""}`;
 
   return (
-    <div className="min-h-screen flex">
-      {/* LEFT SIDE */}
-      <div className="w-full lg:w-1/2 flex flex-col justify-center px-8 sm:px-16 py-12 bg-white">
-        <div className="mb-10">
-          <img src={assets.logo} alt="CareOS" className="h-10 w-auto" />
-        </div>
+    <div className="grid min-h-[calc(100vh-5rem)] lg:grid-cols-2">
+      <div className="flex flex-col justify-center bg-white px-4 py-12 sm:px-10 lg:px-16">
+        <div className="mx-auto w-full max-w-md">
+          <Link to="/" className="inline-block rounded-lg" aria-label="CareOS home">
+            <img src={assets.logo} alt="CareOS" className="h-11 w-auto" />
+          </Link>
 
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-slate-800">
-            {isSignUp ? "Create your account" : "Welcome back"}
-          </h1>
-          <p className="text-sm text-slate-400 mt-2">
-            {isSignUp
-              ? "Sign up to start booking appointments."
-              : "Sign in to access your dashboard."}
-          </p>
-        </div>
-
-        <form
-          onSubmit={onSubmitHandler}
-          className="flex flex-col gap-4 max-w-sm w-full"
-        >
-          {isSignUp && (
-            <div>
-              <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">
-                Full Name
-              </label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="John Smith"
-                required
-                className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm"
-              />
-            </div>
-          )}
-
-          <div>
-            <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">
-              Email
-            </label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              required
-              className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm"
-            />
+          <div className="mt-8">
+            <h1 className="text-3xl font-bold tracking-tight text-ink">
+              {isSignUp ? "Create your account" : "Welcome back"}
+            </h1>
+            <p className="mt-2 text-sm text-muted">
+              {isSignUp ? "Sign up to start booking appointments." : "Sign in to manage your appointments and profile."}
+            </p>
           </div>
 
-          <div>
-            <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">
-              Password
-            </label>
-            <div className="relative">
-              <input
-                type={showPass ? "text" : "password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter password"
-                required
-                className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm"
-              />
+          <div className="mt-6 flex items-center gap-1 rounded-xl bg-surface p-1" role="tablist" aria-label="Authentication mode">
+            {["Login", "Sign Up"].map((item) => (
               <button
+                key={item}
                 type="button"
-                onClick={() => setShowPass(!showPass)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                role="tab"
+                aria-selected={mode === item}
+                onClick={() => {
+                  setMode(item);
+                  setErrors({});
+                }}
+                className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                  mode === item ? "bg-white text-ink shadow-sm" : "text-muted hover:text-ink"
+                }`}
               >
-                {showPass ? "Hide" : "Show"}
+                {item === "Login" ? "Sign in" : "Sign up"}
               </button>
-            </div>
-          </div>
-
-          {/* BUTTON */}
-          <button
-            type="submit"
-            disabled={loading}
-            className={`w-full ${themeColor} ${themeHover} text-white font-semibold text-sm py-3 rounded-xl shadow-sm hover:shadow-md transition-all duration-150`}
-          >
-            {loading
-              ? "Please wait..."
-              : isSignUp
-              ? "Create Account"
-              : "Sign In"}
-          </button>
-
-          <p className="text-xs text-slate-500 text-center mt-1">
-            {isSignUp
-              ? "Already have an account? "
-              : "Don't have an account? "}
-            <button
-              type="button"
-              onClick={() =>
-                setState(isSignUp ? "Login" : "Sign Up")
-              }
-              className={`${textColor} font-semibold hover:underline`}
-            >
-              {isSignUp ? "Sign in" : "Create one"}
-            </button>
-          </p>
-        </form>
-      </div>
-
-      {/* RIGHT SIDE */}
-      <div
-        className={`hidden lg:flex lg:w-1/2 ${rightPanelColor} flex-col items-center justify-center px-16 py-12 relative overflow-hidden`}
-      >
-        <div className="absolute top-[-60px] right-[-60px] w-72 h-72 rounded-full bg-white/10" />
-        <div className="absolute bottom-[-80px] left-[-40px] w-96 h-96 rounded-full bg-white/10" />
-        <div className="absolute bottom-[120px] right-[-30px] w-48 h-48 rounded-full bg-white/10" />
-
-        <div className="relative z-10 text-center max-w-sm">
-          <div className="w-20 h-20 rounded-3xl bg-white/20 border border-white/30 flex items-center justify-center mx-auto mb-8">
-            <span className="text-white text-3xl">
-              {isSignUp ? "👨‍⚕️" : "🛡️"}
-            </span>
-          </div>
-
-          <h2 className="text-3xl font-bold text-white mb-3">
-            {isSignUp ? "Join CareOS" : "Admin Control Center"}
-          </h2>
-
-          <p className="text-white/70 text-sm leading-relaxed mb-10">
-            {isSignUp
-              ? "Book appointments, manage your health records, and stay connected with your doctors."
-              : "Manage doctors, appointments, and platform operations from one powerful dashboard."}
-          </p>
-
-          <div className="flex flex-col gap-3 w-full">
-            {features.map((f) => (
-              <div
-                key={f}
-                className="flex items-center gap-3 bg-white/15 border border-white/20 rounded-xl px-5 py-3"
-              >
-                <span className="text-white">✓</span>
-                <span className="text-white text-sm font-medium">
-                  {f}
-                </span>
-              </div>
             ))}
           </div>
+
+          <form onSubmit={onSubmitHandler} noValidate className="mt-6 flex flex-col gap-4">
+            {isSignUp && (
+              <div>
+                <label htmlFor="login-name" className="label">Full name</label>
+                <input
+                  id="login-name"
+                  type="text"
+                  autoComplete="name"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="Jane Doe"
+                  aria-invalid={Boolean(errors.name)}
+                  aria-describedby={errors.name ? "login-name-error" : undefined}
+                  className={inputClass("name")}
+                />
+                {errors.name && <p id="login-name-error" className="mt-1 text-xs text-red-600">{errors.name}</p>}
+              </div>
+            )}
+
+            <div>
+              <label htmlFor="login-email" className="label">Email</label>
+              <input
+                id="login-email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="you@example.com"
+                aria-invalid={Boolean(errors.email)}
+                aria-describedby={errors.email ? "login-email-error" : undefined}
+                className={inputClass("email")}
+              />
+              {errors.email && <p id="login-email-error" className="mt-1 text-xs text-red-600">{errors.email}</p>}
+            </div>
+
+            <div>
+              <label htmlFor="login-password" className="label">Password</label>
+              <div className="relative">
+                <input
+                  id="login-password"
+                  type={showPass ? "text" : "password"}
+                  autoComplete={isSignUp ? "new-password" : "current-password"}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder={isSignUp ? "At least 8 characters" : "Enter your password"}
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby={errors.password ? "login-password-error" : undefined}
+                  className={`${inputClass("password")} pr-16`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPass((visible) => !visible)}
+                  aria-label={showPass ? "Hide password" : "Show password"}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-xs font-semibold text-muted hover:text-ink"
+                >
+                  {showPass ? "Hide" : "Show"}
+                </button>
+              </div>
+              {errors.password && <p id="login-password-error" className="mt-1 text-xs text-red-600">{errors.password}</p>}
+            </div>
+
+            <button type="submit" disabled={loading} className="btn-primary mt-2 w-full py-3">
+              {loading ? "Please wait…" : isSignUp ? "Create account" : "Sign in"}
+            </button>
+
+            <p className="text-center text-sm text-muted">
+              {isSignUp ? "Already have an account? " : "New to CareOS? "}
+              <button
+                type="button"
+                onClick={() => {
+                  setMode(isSignUp ? "Login" : "Sign Up");
+                  setErrors({});
+                }}
+                className="font-semibold text-primary hover:text-primary-700"
+              >
+                {isSignUp ? "Sign in" : "Create an account"}
+              </button>
+            </p>
+          </form>
         </div>
       </div>
+
+      <aside className="relative hidden overflow-hidden bg-primary px-12 py-16 lg:flex lg:flex-col lg:justify-center">
+        <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/10" aria-hidden="true" />
+        <div className="absolute -bottom-28 -left-20 h-96 w-96 rounded-full bg-white/10" aria-hidden="true" />
+
+        <div className="relative z-10 mx-auto max-w-md">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary-100">CareOS patient portal</p>
+          <h2 className="mt-4 text-3xl font-bold leading-tight text-white">
+            {isSignUp ? "Your care, all in one place." : "Good to see you again."}
+          </h2>
+          <p className="mt-4 text-sm leading-6 text-primary-100">
+            {isSignUp
+              ? "Create an account to book appointments with specialists and join video consultations."
+              : "Sign in to book appointments, join consultations and manage your profile."}
+          </p>
+
+          <ul className="mt-8 flex flex-col gap-3">
+            {points.map((point) => (
+              <li key={point} className="flex items-center gap-3 rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-medium text-white">
+                <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                  <path d="M20 6L9 17l-5-5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                {point}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </aside>
     </div>
   );
 };

@@ -1,74 +1,65 @@
-import React, { useContext, useEffect, useState } from 'react'
-import { AppContext } from '../context/AppContext'
-import { useNavigate } from 'react-router-dom'
+import { useContext, useMemo } from "react";
+import { Link } from "react-router-dom";
+import { AppContext } from "../context/AppContext";
 
 const RelatedDoctor = ({ speciality, docId }) => {
-  const { doctors } = useContext(AppContext)
-  const navigate = useNavigate()
-  const [relDoc, setRelDocs] = useState([])
+  const { doctors } = useContext(AppContext);
 
-  useEffect(() => {
-    if (doctors.length > 0 && speciality) {
-      const doctorsData = doctors.filter(
-        (doc) => doc.speciality === speciality && doc._id !== docId
-      )
-      setRelDocs(doctorsData)
-    }
-  }, [doctors, speciality, docId])
+  const related = useMemo(
+    () => doctors.filter((doc) => doc.speciality === speciality && doc._id !== docId).slice(0, 4),
+    [doctors, speciality, docId]
+  );
+
+  if (related.length === 0) return null;
 
   return (
-    <div className="flex flex-col items-center gap-4 my-16 text-gray-900 md:mx-10">
-
-      {/* Section Header */}
-        <div className="text-center">
-          <h1 className="text-3xl font-bold text-gray-800">Related Doctors</h1>
-          <p className="text-sm text-gray-400 mt-2 max-w-sm mx-auto">
-            Browse a curated list of qualified doctors in this speciality and schedule your consultation with confidence.
-          </p>
+    <section aria-labelledby="related-doctors-heading">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h2 id="related-doctors-heading" className="text-2xl font-bold tracking-tight text-ink">
+            Related doctors
+          </h2>
+          <p className="mt-1 text-sm text-muted">More specialists in {speciality}.</p>
         </div>
-        
-      {/* Doctors Grid */}
-      <div className="w-full grid grid-cols-auto gap-5 pt-5 px-3 sm:px-0">
-        {relDoc.slice(0, 10).map((item, index) => (
-          <div
-            onClick={() => { navigate(`/appointment/${item._id}`); scrollTo(0, 0) }}
-            className="border border-gray-100 rounded-2xl overflow-hidden cursor-pointer bg-white shadow-sm hover:shadow-md hover:-translate-y-2 hover:border-primary/20 transition-all duration-300 group"
-            key={index}
-          >
-            {/* Doctor Image */}
-            <div className="bg-primary/5 overflow-hidden">
-              <img
-                className="w-full object-cover group-hover:scale-105 transition-transform duration-500"
-                src={item.image}
-                alt={item.name}
-              />
-            </div>
-
-            {/* Doctor Info */}
-            <div className="p-4">
-              <div className="flex items-center gap-1.5 text-xs text-green-500 font-semibold mb-2">
-                <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
-               Available today
-              </div>
-              <p className="text-gray-800 font-semibold text-base leading-tight">{item.name}</p>
-              <p className="text-primary text-xs font-medium mt-0.5">{item.speciality}</p>
-            </div>
-          </div>
-        ))}
+        <Link to={`/doctors/${encodeURIComponent(speciality)}`} className="text-sm font-semibold text-primary hover:text-primary-700">
+          Explore all {speciality}s →
+        </Link>
       </div>
 
-      {/* More Button */}
-      <button
-        onClick={() => { navigate('/doctors'); window.scrollTo(0, 0) }}
-        className="flex items-center gap-2 bg-primary/10 text-primary border border-primary/20 px-10 py-3 rounded-full mt-6 text-sm font-semibold hover:bg-primary hover:text-white hover:scale-105 active:scale-95 transition-all duration-200 shadow-sm hover:shadow-md hover:shadow-primary/20"
-      >
-       Explore All Doctors
-        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-          <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
-        </svg>
-      </button>
-    </div>
-  )
-}
+      <ul className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        {related.map((item) => (
+          <li key={item._id}>
+            <Link
+              to={`/appointment/${item._id}`}
+              className="group block overflow-hidden rounded-2xl border border-line bg-white transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-card"
+            >
+              <div className="aspect-square overflow-hidden bg-primary-50">
+                {item.image ? (
+                  <img
+                    src={item.image}
+                    alt={`Portrait of ${item.name}`}
+                    loading="lazy"
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                ) : (
+                  <div className="flex h-full items-center justify-center text-2xl font-semibold text-primary">
+                    {item.name?.split(" ").map((part) => part[0]).join("").slice(0, 2)}
+                  </div>
+                )}
+              </div>
+              <div className="p-4">
+                <p className="truncate text-sm font-semibold text-ink">{item.name}</p>
+                <p className="mt-0.5 truncate text-xs font-medium text-primary">{item.speciality}</p>
+                <p className={`mt-2 text-xs font-medium ${item.available ? "text-emerald-700" : "text-slate-500"}`}>
+                  {item.available ? "Available" : "Unavailable"}
+                </p>
+              </div>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+};
 
-export default RelatedDoctor
+export default RelatedDoctor;

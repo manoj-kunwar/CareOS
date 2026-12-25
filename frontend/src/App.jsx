@@ -1,46 +1,108 @@
-import React from "react";
-import { Route, Routes } from "react-router-dom";
-import Home from "./pages/Home";
-import Doctors from "./pages/Doctors";
-import Login from "./pages/Login";
-import About from "./pages/About";
-import Contact from "./pages/Contact";
-import MyProfile from "./pages/MyProfile";
-import MyAppointments from "./pages/MyAppointments";
-import Appointment from "./pages/Appointment";
-import Navbar from "./components/Navbar";
-import Footer from "./components/Footer";
-import Careers from "./pages/Careers";
-import PrivacyPolicy from "./pages/PrivacyPolicy";
-import Terms from "./pages/Terms";
-import MyMessages from "./pages/MyMessages";
-
+import { lazy, Suspense, useContext } from "react";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+
+import Navbar from "./components/Navbar";
+import Footer from "./components/Footer";
+import ErrorBoundary from "./components/ErrorBoundary";
+import ScrollToTop from "./components/ScrollToTop";
+import { AppContext } from "./context/AppContext";
+
+// Route-level code splitting keeps the first visit small; the video SDK only
+// loads when a patient opens their appointments page.
+const Home = lazy(() => import("./pages/Home"));
+const Doctors = lazy(() => import("./pages/Doctors"));
+const Login = lazy(() => import("./pages/Login"));
+const About = lazy(() => import("./pages/About"));
+const Contact = lazy(() => import("./pages/Contact"));
+const MyProfile = lazy(() => import("./pages/MyProfile"));
+const MyAppointments = lazy(() => import("./pages/MyAppointments"));
+const Appointment = lazy(() => import("./pages/Appointment"));
+const Careers = lazy(() => import("./pages/Careers"));
+const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
+const Terms = lazy(() => import("./pages/Terms"));
+const MyMessages = lazy(() => import("./pages/MyMessages"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+
+const RouteFallback = () => (
+  <div role="status" aria-live="polite" className="flex min-h-[60vh] items-center justify-center bg-surface">
+    <span className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+    <span className="sr-only">Loading page…</span>
+  </div>
+);
+
+/** Redirects signed-out visitors to the login page, remembering where they were going. */
+const ProtectedRoute = ({ children }) => {
+  const { token } = useContext(AppContext);
+  const location = useLocation();
+  if (!token) {
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  }
+  return children;
+};
 
 const App = () => {
   return (
     <>
-      <ToastContainer />
+      <ToastContainer position="top-right" autoClose={3500} closeOnClick pauseOnHover />
+      <ScrollToTop />
+
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
       <Navbar />
 
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/doctors" element={<Doctors />} />
-        <Route path="/doctors/:speciality" element={<Doctors />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/about" element={<About />} />
-        <Route path="/contact" element={<Contact />} />
-        <Route path="/my-profile" element={<MyProfile />} />
-        <Route path="/my-appointments" element={<MyAppointments />} />
-        <Route path="/appointment/:docId" element={<Appointment />} />
-        <Route path="/careers" element={<Careers />} />
-        <Route path="/privacy-policy" element={<PrivacyPolicy />} />
-        <Route path="/terms" element={<Terms />} />
-        <Route path="/my-messages" element={<MyMessages />} />
-      </Routes>
-
-      <Footer />
+      <div id="main-content" className="flex min-h-screen flex-col pt-20">
+        <main className="flex-1">
+          <ErrorBoundary>
+            <Suspense fallback={<RouteFallback />}>
+              <Routes>
+                <Route path="/" element={<Home />} />
+                <Route path="/doctors" element={<Doctors />} />
+                <Route path="/doctors/:speciality" element={<Doctors />} />
+                <Route path="/login" element={<Login />} />
+                <Route path="/about" element={<About />} />
+                <Route path="/contact" element={<Contact />} />
+                <Route path="/careers" element={<Careers />} />
+                <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+                <Route path="/terms" element={<Terms />} />
+                <Route path="/appointment/:docId" element={<Appointment />} />
+                <Route
+                  path="/my-profile"
+                  element={
+                    <ProtectedRoute>
+                      <MyProfile />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/my-appointments"
+                  element={
+                    <ProtectedRoute>
+                      <MyAppointments />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/my-messages"
+                  element={
+                    <ProtectedRoute>
+                      <MyMessages />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </Suspense>
+          </ErrorBoundary>
+        </main>
+        <Footer />
+      </div>
     </>
   );
 };

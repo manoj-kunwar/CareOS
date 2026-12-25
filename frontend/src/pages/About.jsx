@@ -1,150 +1,99 @@
-
-import React from "react";
+import { Link } from "react-router-dom";
 import { assets } from "../assets/assets";
+import { usePageMeta } from "../hooks/usePageMeta";
 
-const stats = [
-  { value: "50K+", label: "Patients Served" },
-  { value: "1,200+", label: "Verified Doctors" },
-  { value: "40+", label: "Specialties" },
-  { value: "4.9★", label: "Average Rating" },
-];
-
-const features = [
+const highlights = [
   {
-    icon: (
-      <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <rect x="3" y="4" width="18" height="18" rx="3" />
-        <path d="M16 2v4M8 2v4M3 10h18" strokeLinecap="round" />
-        <path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01" strokeLinecap="round" strokeWidth="2.5" />
-      </svg>
-    ),
-    title: "Efficient Booking",
-    desc: "Book appointments in under 60 seconds — no queues, no calls, no hassle.",
+    title: "Simple booking",
+    desc: "Pick a doctor, choose a day and time, and confirm your appointment online in a few taps.",
   },
   {
-    icon: (
-      <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <circle cx="12" cy="8" r="4" />
-        <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" strokeLinecap="round" />
-        <path d="M18 3l1.5 1.5L22 2" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    ),
-    title: "Verified Doctors",
-    desc: "Every doctor on CareOS is background-checked, licensed, and reviewed by real patients.",
+    title: "Doctor profiles",
+    desc: "See each doctor's speciality, qualifications, experience, consultation fee and patient reviews before you book.",
   },
   {
-    icon: (
-      <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <path d="M12 2l2.5 5 5.5.8-4 3.9.9 5.5L12 14.8l-4.9 2.4.9-5.5L4 7.8l5.5-.8z" strokeLinejoin="round" />
-      </svg>
-    ),
-    title: "Smart Experience",
-    desc: "Personalised recommendations, reminders, and a health dashboard — all in one place.",
+    title: "Video consultations",
+    desc: "Join your appointment from the “My appointments” page over a secure video room.",
   },
 ];
 
 const About = () => {
+  usePageMeta({
+    title: "About CareOS",
+    description: "CareOS is a telemedicine platform that helps patients find specialists, book appointments online and join video consultations from one calm, simple place.",
+    path: "/about",
+  });
+
   return (
-    <section className="mt-10 min-h-screen bg-slate-50">
-
-      {/* Hero */}
-      <div className="bg-gradient-to-br from-emerald-50 via-white to-teal-50 border-b border-slate-100 px-6 pt-16 pb-14 text-center">
-        <span className="inline-block text-xs font-bold tracking-widest text-emerald-600 uppercase mb-4">
-          Who we are
-        </span>
-        <h1 className="text-4xl md:text-5xl font-extrabold text-slate-900 mb-4">
-          About <span className="text-emerald-600">CareOS</span>
-        </h1>
-        <p className="text-slate-500 text-base max-w-xl mx-auto leading-relaxed">
-          Connecting patients with trusted doctors — simply, securely, and efficiently.
-        </p>
-      </div>
-
-      {/* Story + Image */}
-      <div className="max-w-6xl mx-auto px-6 md:px-12 py-16 flex flex-col md:flex-row items-center gap-12">
-
-        {/* Image */}
-        <div className="md:w-2/5 w-full shrink-0">
-          <div className="relative rounded-2xl overflow-hidden border border-slate-200 shadow-md">
-            <img
-              src={assets.about_image}
-              alt="About CareOS"
-              className="w-full object-cover"
-            />
-            {/* Floating badge */}
-            <div className="absolute bottom-4 left-4 bg-white rounded-xl px-4 py-2.5 shadow-md border border-slate-100 flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-              <span className="text-xs font-semibold text-slate-700">Live appointments available</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Text */}
-        <div className="md:w-3/5 space-y-5 text-slate-600 text-sm md:text-base leading-8">
-          <h2 className="text-2xl font-bold text-slate-900">
-            A platform built around you
-          </h2>
-          <p>
-            Welcome to <span className="font-semibold text-slate-800">CareOS</span> — a modern healthcare platform designed to connect patients with qualified doctors in a simple and reliable way. We make it easy to discover the right specialist, book appointments, and manage your healthcare journey in one place.
+    <div className="bg-surface py-10 sm:py-14">
+      <div className="container-page">
+        <header className="mx-auto max-w-2xl text-center">
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Who we are</p>
+          <h1 className="mt-3 text-3xl font-bold tracking-tight text-ink sm:text-4xl">About CareOS</h1>
+          <p className="mt-3 text-base leading-7 text-muted">
+            Connecting patients with doctors — simply, clearly and without the phone queues.
           </p>
-          <p>
-            We understand the challenges both patients and doctors face — from finding the right care to managing schedules efficiently. Our platform bridges this gap by offering a seamless experience for everyone involved.
-          </p>
+        </header>
 
-          {/* Vision card */}
-          <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-5">
-            <div className="flex items-center gap-2 mb-2">
-              <svg className="w-4 h-4 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="12" cy="12" r="3" />
-                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
-              </svg>
-              <p className="font-bold text-sm text-emerald-700 uppercase tracking-wider">Our Vision</p>
-            </div>
-            <p className="text-slate-600 text-sm leading-7">
-              To create a connected healthcare ecosystem where patients access quality care and doctors provide their services efficiently — making healthcare more accessible and transparent for all.
+        <div className="mt-12 grid items-center gap-10 lg:grid-cols-2">
+          <img
+            src={assets.about_image}
+            alt="A doctor reviewing a patient's appointment on CareOS"
+            className="w-full rounded-2xl border border-line object-cover shadow-card"
+          />
+
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight text-ink">A platform built around patients and doctors</h2>
+            <p className="mt-4 text-base leading-7 text-muted">
+              CareOS brings appointment booking and video consultations into one place. Patients
+              can browse specialists, compare fees and reviews, and book a time that suits them.
+              Doctors get a clear schedule and a simple way to meet patients online.
             </p>
+            <p className="mt-4 text-base leading-7 text-muted">
+              This project is an educational demonstration of a telemedicine workflow. It does
+              not provide medical advice, prescriptions or emergency care.
+            </p>
+
+            <div className="mt-6 rounded-2xl border border-primary-100 bg-primary-50 p-5">
+              <h3 className="text-sm font-semibold text-primary-800">Our goal</h3>
+              <p className="mt-1 text-sm leading-6 text-muted">
+                Make it easy to find the right doctor and get an appointment on the calendar —
+                with transparent fees, honest doctor profiles and accessible design.
+              </p>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Stats strip */}
-      <div className="bg-emerald-600 px-6 py-10">
-        <div className="max-w-4xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
-          {stats.map((s) => (
-            <div key={s.label}>
-              <p className="text-3xl font-extrabold text-white">{s.value}</p>
-              <p className="text-emerald-100 text-xs font-medium mt-1 uppercase tracking-widest">{s.label}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Why Choose Us */}
-      <div className="max-w-6xl mx-auto px-6 md:px-12 py-16">
-        <div className="text-center mb-12">
-          <span className="text-xs font-bold tracking-widest text-emerald-600 uppercase">Benefits</span>
-          <h2 className="text-3xl md:text-4xl font-extrabold text-slate-900 mt-2">
-            Why <span className="text-emerald-600">Choose Us</span>
+        <section className="mt-16" aria-labelledby="about-highlights">
+          <h2 id="about-highlights" className="text-center text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+            What you can do on CareOS
           </h2>
-        </div>
+          <ul className="mt-8 grid gap-5 md:grid-cols-3">
+            {highlights.map((item) => (
+              <li key={item.title} className="card p-6">
+                <h3 className="text-base font-semibold text-ink">{item.title}</h3>
+                <p className="mt-2 text-sm leading-6 text-muted">{item.desc}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {features.map((f) => (
-            <div
-              key={f.title}
-              className="bg-white border border-slate-200 rounded-2xl p-7 hover:-translate-y-1 hover:shadow-lg transition-all duration-200 group"
-            >
-              <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 mb-5 group-hover:bg-emerald-600 group-hover:text-white group-hover:border-emerald-600 transition-all duration-200">
-                {f.icon}
-              </div>
-              <p className="font-bold text-slate-900 text-base mb-2">{f.title}</p>
-              <p className="text-slate-500 text-sm leading-7">{f.desc}</p>
-            </div>
-          ))}
-        </div>
+        <section className="mt-14 rounded-[2rem] bg-ink px-6 py-10 text-center text-white sm:px-12">
+          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Ready to book your appointment?</h2>
+          <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-300">
+            Create a free account and find a specialist who fits your schedule.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Link to="/doctors" className="inline-flex items-center justify-center rounded-full bg-white px-6 py-3 text-sm font-semibold text-ink hover:bg-slate-100">
+              Browse doctors
+            </Link>
+            <Link to="/contact" className="inline-flex items-center justify-center rounded-full border border-white/30 px-6 py-3 text-sm font-semibold text-white hover:bg-white/10">
+              Contact us
+            </Link>
+          </div>
+        </section>
       </div>
-
-    </section>
+    </div>
   );
 };
 

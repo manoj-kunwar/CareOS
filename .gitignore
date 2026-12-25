@@ -1,5 +1,26 @@
+# Dependencies
 node_modules/
+
+# Environment files (keep the checked-in .env.example templates)
 .env
+.env.*
+!.env.example
+
+# Build output
 dist/
 build/
+coverage/
+
+# Runtime artefacts
+logs/
+*.log
+npm-debug.log*
+backend/uploads/*
+!backend/uploads/.gitkeep
+.tmp/
+
+# Editors & OS
 .DS_Store
+.idea/
+.vscode/
+*.swp

@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /my-profile
+Disallow: /my-appointments
+Disallow: /my-messages
+
+Sitemap: https://doctor-and-patient.vercel.app/sitemap.xml

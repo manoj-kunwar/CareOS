@@ -1,179 +1,69 @@
-import React from "react";
+import { Link } from "react-router-dom";
 import { assets } from "../assets/assets";
-import { useNavigate, Link } from "react-router-dom";
+
+const linkClass = "text-sm text-slate-300 transition-colors hover:text-white";
 
 const Footer = () => {
-  const navigate = useNavigate();
+  const year = new Date().getFullYear();
 
   return (
-    <footer className="bg-[#071426] text-white">
-      {/* MAIN */}
-      <div className="max-w-7xl mx-auto px-6 md:px-10 py-12 grid gap-10 md:grid-cols-4">
-        {/* LEFT */}
+    <footer className="bg-ink text-white">
+      <div className="container-page grid gap-10 py-12 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
-          <img
-            src={assets.logo}
-            alt="logo"
-            onClick={() => navigate("/")}
-            className="h-20 w-20 mb-5 cursor-pointer rounded-full"
-          />
-
-          <p className="text-white-900 text-sm leading-relaxed max-w-md">
-            CareOS is a modern healthcare platform that connects patients with
-            trusted doctors. Find the right specialist, book appointments
-            easily, and manage your healthcare — all in one place.
-          </p>
-
-          {/* TRUST LINE */}
-          <p className="text-xs text-gray-400 mt-3">
-            Trusted by patients and healthcare professionals.
+          <Link to="/" aria-label="CareOS home" className="inline-block rounded-lg">
+            <img src={assets.logo} alt="CareOS" className="h-12 w-auto rounded-lg bg-white/95 px-2 py-1" />
+          </Link>
+          <p className="mt-4 max-w-sm text-sm leading-6 text-slate-300">
+            CareOS helps patients find specialists, book appointments online and
+            consult by video — in one calm, simple place.
           </p>
         </div>
 
-        {/* QUICK LINKS */}
-        {/* RIGHT SIDE LINKS IN ONE LINE */}
-        <div className="md:col-span-3 flex flex-wrap justify-between gap-8">
-          {/* COMPANY */}
-          <div>
-            <p className="text-lg font-semibold mb-4">Company</p>
-            <ul className="space-y-2 text-sm text-gray-300">
-              <li
-                onClick={() => navigate("/")}
-                className="cursor-pointer hover:text-green-400"
-              >
-                Home
-              </li>
-              <li
-                onClick={() => navigate("/about")}
-                className="cursor-pointer hover:text-green-400"
-              >
-                About CareOS
-              </li>
-              <li
-                onClick={() => navigate("/doctors")}
-                className="cursor-pointer hover:text-green-400"
-              >
-                Find Doctors
-              </li>
-              <li
-                onClick={() => navigate("/contact")}
-                className="cursor-pointer hover:text-green-400"
-              >
-                Contact
-              </li>
-            </ul>
-          </div>
+        <nav aria-labelledby="footer-company">
+          <h2 id="footer-company" className="text-sm font-semibold uppercase tracking-wider text-white">Company</h2>
+          <ul className="mt-4 space-y-2.5">
+            <li><Link to="/" className={linkClass}>Home</Link></li>
+            <li><Link to="/about" className={linkClass}>About CareOS</Link></li>
+            <li><Link to="/doctors" className={linkClass}>Find doctors</Link></li>
+            <li><Link to="/careers" className={linkClass}>Careers</Link></li>
+          </ul>
+        </nav>
 
-          {/* SERVICES */}
-          <div>
-            <p className="text-lg font-semibold mb-4">Services</p>
-            <ul className="space-y-2 text-sm text-gray-300">
-              <li>Doctor Appointments</li>
-              <li>Join as Doctor</li>
-              <li>Health Records</li>
-              <li>Patient Support</li>
-          
-              <li>
-                <a
-                  href="https://doctor-and-patient-admin.vercel.app"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-green-400"
-                >
-                  Admin Panel
-                </a>
-              </li>
-            </ul>
-          </div>
+        <nav aria-labelledby="footer-services">
+          <h2 id="footer-services" className="text-sm font-semibold uppercase tracking-wider text-white">Services</h2>
+          <ul className="mt-4 space-y-2.5">
+            <li><Link to="/doctors" className={linkClass}>Doctor appointments</Link></li>
+            <li><Link to="/my-appointments" className={linkClass}>Video consultations</Link></li>
+            <li><Link to="/doctors" className={linkClass}>Patient reviews</Link></li>
+            <li><Link to="/contact" className={linkClass}>Patient support</Link></li>
+          </ul>
+        </nav>
 
-          {/* CONTACT */}
-          <div>
-            <p className="text-lg font-semibold mb-4">Contact Us</p>
-            <ul className="space-y-2 text-sm text-gray-300">
-              <li>📞 +91 1234567890</li>
-              <li>✉️ support@careos.com</li>
-            </ul>
-          </div>
-
-          {/* LEGAL */}
-          <div>
-            <p className="text-lg font-semibold mb-4">Legal</p>
-            <ul className="space-y-2 text-sm text-gray-300">
-              <li>
-                <Link to="/privacy-policy" className="hover:text-green-400">
-                  Privacy Policy
-                </Link>
-              </li>
-              <li>
-                <Link to="/terms" className="hover:text-green-400">
-                  Terms & Conditions
-                </Link>
-              </li>
-            </ul>
-            {/* SOCIAL */}
-            <div className="flex gap-3 mt-[130px]">
+        <nav aria-labelledby="footer-support">
+          <h2 id="footer-support" className="text-sm font-semibold uppercase tracking-wider text-white">Support</h2>
+          <ul className="mt-4 space-y-2.5">
+            <li><Link to="/contact" className={linkClass}>Contact us</Link></li>
+            <li><Link to="/privacy-policy" className={linkClass}>Privacy policy</Link></li>
+            <li><Link to="/terms" className={linkClass}>Terms &amp; conditions</Link></li>
+            <li>
               <a
-                href="https://instagram.com"
+                href="https://github.com/manoj-kunwar/CareOS"
                 target="_blank"
-                className="p-2 bg-gray-100 rounded-full group hover:bg-[#FF0069] hover:scale-110 transition"
+                rel="noopener noreferrer"
+                className={linkClass}
               >
-                <img
-                  src={assets.instagram}
-                  className="w-5 h-5 group-hover:invert"
-                />
+                Source code
               </a>
-
-              <a
-                href="https://facebook.com"
-                target="_blank"
-                className="p-2 bg-gray-100 rounded-full group hover:bg-[#0866FF] hover:scale-110 transition"
-              >
-                <img
-                  src={assets.facebook}
-                  className="w-5 h-5 group-hover:invert"
-                />
-              </a>
-
-              <a
-                href="https://twitter.com"
-                target="_blank"
-                className="p-2 bg-gray-100 rounded-full group hover:bg-black hover:scale-110 transition"
-              >
-                <img src={assets.x} className="w-5 h-5 group-hover:invert" />
-              </a>
-
-              <a
-                href="https://linkedin.com"
-                target="_blank"
-                className="p-2 bg-gray-100 rounded-full group hover:bg-[#0A66C2] hover:scale-110 transition"
-              >
-                <img
-                  src={assets.linked}
-                  className="w-5 h-5 group-hover:invert"
-                />
-              </a>
-
-              <a
-                href="https://youtube.com"
-                target="_blank"
-                className="p-2 bg-gray-100 rounded-full group hover:bg-[#FF0000] hover:scale-110 transition"
-              >
-                <img
-                  src={assets.youtube}
-                  className="w-5 h-5 group-hover:invert"
-                />
-              </a>
-            </div>
-          </div>
-        </div>
+            </li>
+          </ul>
+        </nav>
       </div>
 
-      {/* BOTTOM */}
-      <div className="  border-t text-center py-4 text-smbg-[#071426] text-white mt-20">
-        © {new Date().getFullYear()} CareOS. All rights reserved.
-        <span className="block text-xs mt-0">
-          Designed to make healthcare simple and accessible.
-        </span>
+      <div className="border-t border-white/10">
+        <div className="container-page flex flex-col items-center justify-between gap-2 py-5 text-center text-xs text-slate-400 sm:flex-row sm:text-left">
+          <p>© {year} CareOS. All rights reserved.</p>
+          <p>Built to make booking healthcare simple.</p>
+        </div>
       </div>
     </footer>
   );

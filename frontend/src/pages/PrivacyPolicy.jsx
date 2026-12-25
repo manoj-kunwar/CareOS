@@ -1,269 +1,127 @@
-import React, { useState } from "react";
+import { usePageMeta } from "../hooks/usePageMeta";
+
+const LAST_UPDATED = "1 December 2026";
 
 const sections = [
   {
+    id: "overview",
+    title: "Overview",
+    body: [
+      "CareOS is a telemedicine demonstration application. This policy explains, in plain language, what information the app stores when you create an account, book an appointment or send a message, and how that information is used.",
+      "By using CareOS you agree to the practices described on this page. If you do not agree, please do not create an account or submit information through the app.",
+    ],
+  },
+  {
     id: "collect",
-    icon: (
-      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <path d="M9 11l3 3L22 4" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" strokeLinecap="round" />
-      </svg>
-    ),
-    title: "Information We Collect",
-    content: (
-      <>
-        <p className="text-slate-600 text-sm leading-7 mb-4">
-          When you use CareOS, we collect information necessary to deliver safe and personalised healthcare services. This includes:
-        </p>
-        <ul className="space-y-2">
-          {[
-            "Full name, phone number, and email address",
-            "Age, gender, and date of birth",
-            "Medical history and existing conditions",
-            "Appointment preferences and consultation records",
-            "Payment and billing information (encrypted)",
-            "Device and usage data for platform improvement",
-          ].map((item) => (
-            <li key={item} className="flex items-start gap-2.5 text-sm text-slate-600">
-              <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-              {item}
-            </li>
-          ))}
-        </ul>
-      </>
-    ),
+    title: "Information we collect",
+    items: [
+      "Account details: your name, email address and a hashed password.",
+      "Profile details you add: phone number, date of birth, gender, address and an optional profile photo.",
+      "Appointment details: the doctor you booked, the date and time slot, the consultation fee, and whether the appointment is completed or cancelled.",
+      "Video consultation data: room tokens are issued by the server for each appointment, and a call log records the start time, end time and duration.",
+      "Reviews you submit about a doctor, including your first name and the review text.",
+      "Messages you send through the contact form, including your name, email, subject and message content.",
+    ],
   },
   {
     id: "use",
-    icon: (
-      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <circle cx="12" cy="12" r="3" />
-        <path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83" strokeLinecap="round" />
-      </svg>
-    ),
-    title: "How We Use Your Information",
-    content: (
-      <>
-        <p className="text-slate-600 text-sm leading-7 mb-4">
-          Your information is used strictly to operate, improve, and personalise your CareOS experience:
-        </p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {[
-            { t: "Appointment Booking", d: "Schedule and manage doctor visits seamlessly." },
-            { t: "Doctor Matching", d: "Connect you with the most suitable specialists." },
-            { t: "Health Records", d: "Maintain secure, accessible consultation history." },
-            { t: "Notifications", d: "Send reminders, updates, and health alerts." },
-            { t: "Service Improvement", d: "Analyse usage to enhance platform performance." },
-            { t: "Personalised Care", d: "Tailor recommendations to your health profile." },
-          ].map((item) => (
-            <div key={item.t} className="bg-slate-50 border border-slate-100 rounded-xl p-3">
-              <p className="text-xs font-bold text-slate-700 mb-0.5">{item.t}</p>
-              <p className="text-xs text-slate-400 leading-5">{item.d}</p>
-            </div>
-          ))}
-        </div>
-      </>
-    ),
+    title: "How we use it",
+    items: [
+      "To create and sign in to your account, and to keep you signed in with a token stored in your browser.",
+      "To show available time slots, prevent double bookings and display your upcoming and past appointments.",
+      "To let you join a video consultation and to record its duration for your call history.",
+      "To display doctor profiles, ratings and patient reviews.",
+      "To let the care team read and reply to messages you send.",
+    ],
   },
   {
-    id: "security",
-    icon: (
-      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" strokeLinejoin="round" />
-        <path d="M9 12l2 2 4-4" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    ),
-    title: "Data Security",
-    content: (
-      <>
-        <p className="text-slate-600 text-sm leading-7 mb-5">
-          Protecting your medical and personal data is our highest priority. CareOS employs industry-standard safeguards at every level:
-        </p>
-        <div className="space-y-3">
-          {[
-            { icon: "🔐", t: "End-to-End Encryption", d: "All data in transit and at rest is encrypted using AES-256." },
-            { icon: "🛡️", t: "Access Controls", d: "Role-based permissions ensure only authorised personnel can access sensitive records." },
-            { icon: "🔍", t: "Regular Audits", d: "Our infrastructure undergoes periodic third-party security assessments." },
-            { icon: "☁️", t: "Secure Cloud Storage", d: "Data is stored on HIPAA-compliant cloud infrastructure with redundancy." },
-          ].map((item) => (
-            <div key={item.t} className="flex items-start gap-3 p-3 rounded-xl border border-slate-100 bg-slate-50">
-              <span className="text-base mt-0.5 shrink-0">{item.icon}</span>
-              <div>
-                <p className="text-xs font-bold text-slate-700">{item.t}</p>
-                <p className="text-xs text-slate-400 leading-5 mt-0.5">{item.d}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </>
-    ),
+    id: "storage",
+    title: "Where your data is stored and how it is protected",
+    body: [
+      "Account and appointment data is stored in a MongoDB database. Profile and doctor images are stored with Cloudinary. Video calls are powered by ZEGO Cloud, which receives a short-lived room token signed by our server; the signing secret never leaves the server.",
+      "Passwords are hashed with bcrypt before being stored. Requests to protected endpoints require a signed token, and access is limited to the account or role that owns the data.",
+      "Traffic between your browser and the app is encrypted in transit (HTTPS). No system is completely secure, so please use a unique password and avoid sharing sensitive medical information in free-text fields.",
+    ],
+  },
+  {
+    id: "sharing",
+    title: "Sharing and third parties",
+    body: [
+      "We do not sell your information. Data is shared only with the service providers needed to run CareOS (database hosting, image hosting and video calling) and with the doctor you book for an appointment or the care team handling your messages.",
+    ],
+  },
+  {
+    id: "retention",
+    title: "Retention and deleting your data",
+    body: [
+      "Your information is kept for as long as your account exists. You can delete individual messages and reviews from within the app. To request deletion of your account and appointment history, contact the team through the contact page.",
+    ],
   },
   {
     id: "rights",
-    icon: (
-      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <circle cx="12" cy="8" r="4" />
-        <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" strokeLinecap="round" />
-      </svg>
-    ),
-    title: "Your Rights",
-    content: (
-      <>
-        <p className="text-slate-600 text-sm leading-7 mb-4">
-          You are in full control of your data. At any time, you may exercise the following rights by contacting our support team:
-        </p>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
-          {[
-            { label: "Access", desc: "Request a full copy of your stored data." },
-            { label: "Correction", desc: "Update inaccurate or incomplete records." },
-            { label: "Deletion", desc: "Permanently remove your account and data." },
-          ].map((r) => (
-            <div key={r.label} className="border border-slate-200 rounded-xl p-4 text-center bg-white">
-              <p className="text-sm font-bold text-emerald-600 mb-1">{r.label}</p>
-              <p className="text-xs text-slate-400 leading-5">{r.desc}</p>
-            </div>
-          ))}
-        </div>
-        <div className="flex items-start gap-3 bg-emerald-50 border border-emerald-100 rounded-xl px-4 py-3.5">
-          <svg className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" viewBox="0 0 20 20" fill="currentColor">
-            <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
-          </svg>
-          <p className="text-xs text-emerald-700 leading-5">
-            To exercise any of these rights, email us at{" "}
-            <span className="font-semibold">privacy@careos.com</span>. We will respond within 7 business days.
-          </p>
-        </div>
-      </>
-    ),
+    title: "Your choices",
+    items: [
+      "Update your profile details at any time from your profile page.",
+      "Delete messages and reviews you have posted.",
+      "Sign out to remove the saved token from your browser.",
+      "Contact us to ask what data is stored about you or to request its removal.",
+    ],
   },
   {
-    id: "cookies",
-    icon: (
-      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <circle cx="12" cy="12" r="9" />
-        <circle cx="9" cy="10" r="1" fill="currentColor" />
-        <circle cx="14" cy="14" r="1" fill="currentColor" />
-        <circle cx="15" cy="9" r="0.8" fill="currentColor" />
-      </svg>
-    ),
-    title: "Cookies & Tracking",
-    content: (
-      <p className="text-slate-600 text-sm leading-7">
-        CareOS uses cookies and similar tracking technologies to keep you signed in, remember your preferences, and analyse traffic patterns. You can manage cookie preferences at any time through your browser settings. Disabling cookies may affect some platform features.
-      </p>
-    ),
-  },
-  {
-    id: "changes",
-    icon: (
-      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <path d="M12 20h9" strokeLinecap="round" />
-        <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" strokeLinejoin="round" />
-      </svg>
-    ),
-    title: "Policy Updates",
-    content: (
-      <p className="text-slate-600 text-sm leading-7">
-        We may update this Privacy Policy from time to time to reflect changes in our practices or legal requirements. When we make significant changes, we will notify you via email or a prominent notice on our platform. We encourage you to review this page periodically.
-      </p>
-    ),
+    id: "children",
+    title: "Children and medical emergencies",
+    body: [
+      "CareOS is intended for use by adults or with the involvement of a parent or guardian. It does not provide emergency care. If you think you may be experiencing a medical emergency, contact your local emergency services immediately.",
+    ],
   },
 ];
 
 const PrivacyPolicy = () => {
-  const [active, setActive] = useState(null);
+  usePageMeta({
+    title: "Privacy policy",
+    description: "How CareOS collects, uses and protects your information in this telemedicine application.",
+    path: "/privacy-policy",
+  });
 
   return (
-    <div className="min-h-screen bg-slate-50 mt-10">
+    <div className="bg-surface py-10 sm:py-14">
+      <div className="container-page max-w-3xl">
+        <header>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Legal</p>
+          <h1 className="mt-3 text-3xl font-bold tracking-tight text-ink sm:text-4xl">Privacy policy</h1>
+          <p className="mt-2 text-sm text-muted">Last updated: {LAST_UPDATED}</p>
+        </header>
 
-      {/* Hero */}
-      <div className="bg-gradient-to-br from-emerald-50 via-white to-teal-50 border-b border-slate-100 px-6 pt-16 pb-14 text-center">
-        <span className="inline-block text-xs font-bold tracking-widest text-emerald-600 uppercase mb-4">
-          Legal
-        </span>
-        <h1 className="text-4xl md:text-5xl font-extrabold text-slate-900 mb-3">
-          Privacy <span className="text-emerald-600">Policy</span>
-        </h1>
-        <p className="text-slate-500 text-sm max-w-md mx-auto leading-relaxed">
-          We take your privacy seriously. This policy explains what data we collect, how we use it, and the rights you hold.
-        </p>
-        <div className="inline-flex items-center gap-2 mt-5 bg-white border border-slate-200 rounded-full px-5 py-2 shadow-sm">
-          <svg className="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 7v5l3 3" strokeLinecap="round" />
-          </svg>
-          <span className="text-xs text-slate-500 font-medium">
-            Last updated: {new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}
-          </span>
-        </div>
-      </div>
+        <div className="card mt-8 p-6 sm:p-8">
+          <nav aria-label="On this page" className="mb-8 rounded-xl border border-line bg-surface p-4">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted">On this page</p>
+            <ol className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
+              {sections.map((section, index) => (
+                <li key={section.id}>
+                  <a href={`#${section.id}`} className="text-primary hover:text-primary-700">
+                    {index + 1}. {section.title}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
 
-      {/* Content */}
-      <div className="max-w-4xl mx-auto px-6 md:px-12 py-14 grid grid-cols-1 lg:grid-cols-4 gap-8 items-start">
-
-        {/* Sticky nav */}
-        <nav className="lg:col-span-1 bg-white border border-slate-200 rounded-2xl p-4 shadow-sm lg:sticky lg:top-6 hidden lg:block">
-          <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3 px-1">Contents</p>
-          <ul className="space-y-1">
-            {sections.map((s) => (
-              <li key={s.id}>
-                <a
-                  href={`#${s.id}`}
-                  className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-slate-500 hover:bg-emerald-50 hover:text-emerald-700 transition-all duration-150"
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0" />
-                  {s.title}
-                </a>
-              </li>
+          <div className="flex flex-col gap-8">
+            {sections.map((section, index) => (
+              <section key={section.id} id={section.id} aria-labelledby={`${section.id}-heading`} className="scroll-mt-28">
+                <h2 id={`${section.id}-heading`} className="text-xl font-semibold text-ink">
+                  {index + 1}. {section.title}
+                </h2>
+                {section.body?.map((paragraph) => (
+                  <p key={paragraph} className="mt-3 text-sm leading-7 text-muted">{paragraph}</p>
+                ))}
+                {section.items && (
+                  <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-7 text-muted">
+                    {section.items.map((item) => <li key={item}>{item}</li>)}
+                  </ul>
+                )}
+              </section>
             ))}
-          </ul>
-        </nav>
-
-        {/* Sections */}
-        <div className="lg:col-span-3 flex flex-col gap-4">
-          {sections.map((s) => (
-            <div
-              key={s.id}
-              id={s.id}
-              className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden"
-            >
-              {/* Section header */}
-              <button
-                onClick={() => setActive(active === s.id ? null : s.id)}
-                className="w-full flex items-center justify-between gap-4 px-6 py-5 text-left hover:bg-slate-50 transition-colors duration-150"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 shrink-0">
-                    {s.icon}
-                  </div>
-                  <h2 className="text-sm font-bold text-slate-800">{s.title}</h2>
-                </div>
-                <svg
-                  className={`w-4 h-4 text-slate-400 transition-transform duration-200 shrink-0 ${active === s.id ? "rotate-180" : ""}`}
-                  viewBox="0 0 12 8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"
-                >
-                  <path d="M1 1l5 5 5-5" />
-                </svg>
-              </button>
-
-              {/* Collapsible body */}
-              {active === s.id && (
-                <div className="px-6 pb-6 pt-1 border-t border-slate-100">
-                  {s.content}
-                </div>
-              )}
-            </div>
-          ))}
-
-          {/* Footer note */}
-          <div className="flex items-start gap-3 bg-slate-100 border border-slate-200 rounded-2xl px-5 py-4 mt-2">
-            <svg className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" viewBox="0 0 20 20" fill="currentColor">
-              <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
-            </svg>
-            <p className="text-xs text-slate-500 leading-5">
-              Questions about this policy? Contact our Data Protection Officer at{" "}
-              <span className="font-semibold text-slate-700">privacy@careos.com</span> or write to us at our registered office address.
-            </p>
           </div>
         </div>
       </div>

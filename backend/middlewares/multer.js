@@ -4,20 +4,33 @@ import fs from "fs";
 
 const uploadPath = path.join(process.cwd(), "uploads");
 
-if (!fs.existsSync(uploadPath)) {
-  fs.mkdirSync(uploadPath);
-}
-
 const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    cb(null, uploadPath);
+  // Recreate the folder on demand: it is gitignored and may be removed by
+  // deploys, clean scripts or manual cleanup while the server is running.
+  destination: (req, file, cb) => {
+    fs.mkdir(uploadPath, { recursive: true }, (error) => cb(error, uploadPath));
   },
-  filename: function (req, file, cb) {
-    const uniqueName = Date.now() + "-" + Math.round(Math.random() * 1e9);
-    cb(null, uniqueName + path.extname(file.originalname));
+  filename: (req, file, cb) => {
+    const uniqueName = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+    cb(null, uniqueName + path.extname(file.originalname).toLowerCase());
   },
 });
 
-const upload = multer({ storage });
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+
+const upload = multer({
+  storage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (ALLOWED_IMAGE_TYPES.includes(file.mimetype)) return cb(null, true);
+    return cb(new Error("Only JPG, PNG, WebP or GIF images are allowed"));
+  },
+});
+
+/** Remove a temporary upload without throwing if it is already gone. */
+export const removeTempFile = (filePath) => {
+  if (!filePath) return;
+  fs.unlink(filePath, () => {});
+};
 
 export default upload;

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ZegoUIKitPrebuilt } from "@zegocloud/zego-uikit-prebuilt";
 
 const fmtDuration = (secs) => {
@@ -7,112 +7,174 @@ const fmtDuration = (secs) => {
   return `${m}:${s}`;
 };
 
-const VideoCallRoom = ({ tokenData, role, backendUrl, onEnd }) => {
+/**
+ * In-call experience. The ZEGO token is signed by the backend — the server
+ * secret never reaches the browser. `authToken` is the patient `token` or
+ * doctor `dtoken` and is required to write the call log.
+ */
+const VideoCallRoom = ({ tokenData, role, backendUrl, authToken, onEnd }) => {
   const containerRef = useRef(null);
   const startTimeRef = useRef(null);
-  const timerRef     = useRef(null);
-  const [elapsed,    setElapsed]    = useState(0);
-  const [status,     setStatus]     = useState("Connecting…");
+  const timerRef = useRef(null);
+  const endedRef = useRef(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [status, setStatus] = useState("Connecting…");
   const [callActive, setCallActive] = useState(false);
+  const [error, setError] = useState("");
+
+  const finaliseCall = useCallback(
+    async ({ notify = true } = {}) => {
+      if (endedRef.current) return;
+      endedRef.current = true;
+      clearInterval(timerRef.current);
+
+      const endedAt = new Date().toISOString();
+      const startedAt = startTimeRef.current
+        ? new Date(startTimeRef.current).toISOString()
+        : endedAt;
+      const duration = startTimeRef.current
+        ? Math.floor((Date.now() - startTimeRef.current) / 1000)
+        : 0;
+
+      try {
+        const headers = { "Content-Type": "application/json" };
+        if (authToken) headers[role === "patient" ? "token" : "dtoken"] = authToken;
+        await fetch(`${backendUrl}/api/video/log`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            appointmentId: tokenData.appointmentId,
+            duration,
+            startedAt,
+            endedAt,
+            initiatedBy: role,
+          }),
+        });
+      } catch {
+        // Logging is best-effort; the user has already left the call.
+      }
+
+      setCallActive(false);
+      setStatus("Call ended");
+      if (notify && onEnd) onEnd({ duration, startedAt, endedAt });
+    },
+    [authToken, backendUrl, onEnd, role, tokenData]
+  );
 
   useEffect(() => {
-    if (!containerRef.current || !tokenData) return;
+    if (!containerRef.current || !tokenData) return undefined;
 
-    const { appId, serverSecret, roomId, userId, userName } = tokenData;
+    const { appId, token, roomId, userId, userName } = tokenData;
+    if (!appId || !token || !roomId || !userId) {
+      setError("This consultation link is incomplete. Please close and try again.");
+      return undefined;
+    }
 
-    //  generateKitTokenForTest uses appId + serverSecret directly
-    const kitToken = ZegoUIKitPrebuilt.generateKitTokenForTest(
-      appId,
-      serverSecret,
-      roomId,
-      userId,
-      userName
-    );
+    endedRef.current = false;
+    let zp;
+    try {
+      // The backend signs `token` with Token04; the UIKit adds the room info.
+      const kitToken = ZegoUIKitPrebuilt.generateKitTokenForProduction(
+        appId,
+        token,
+        roomId,
+        userId,
+        userName
+      );
+      zp = ZegoUIKitPrebuilt.create(kitToken);
 
-    const zp = ZegoUIKitPrebuilt.create(kitToken);
+      zp.joinRoom({
+        container: containerRef.current,
+        scenario: { mode: ZegoUIKitPrebuilt.OneONoneCall },
+        showPreJoinView: true,
+        showScreenSharingButton: false,
+        showRoomDetailsButton: false,
+        maxUsers: 2,
+        onJoinRoom: () => {
+          startTimeRef.current = Date.now();
+          setCallActive(true);
+          setStatus("Connected");
+          clearInterval(timerRef.current);
+          timerRef.current = setInterval(() => {
+            setElapsed(Math.floor((Date.now() - startTimeRef.current) / 1000));
+          }, 1000);
+        },
+        onLeaveRoom: () => {
+          finaliseCall();
+        },
+      });
+    } catch {
+      setError("Could not start the video call. Please refresh and try again.");
+    }
 
-    zp.joinRoom({
-      container: containerRef.current,
-      scenario: { mode: ZegoUIKitPrebuilt.OneONoneCall },
-      showPreJoinView: true,
-      showScreenSharingButton: false,
-      showRoomDetailsButton: false,
-      maxUsers: 2,
-      onJoinRoom: () => {
-        startTimeRef.current = Date.now();
-        setCallActive(true);
-        setStatus("Connected");
-        timerRef.current = setInterval(() => {
-          setElapsed(Math.floor((Date.now() - startTimeRef.current) / 1000));
-        }, 1000);
-      },
-      onLeaveRoom: async () => {
-        clearInterval(timerRef.current);
-        const endedAt   = new Date().toISOString();
-        const startedAt = startTimeRef.current
-          ? new Date(startTimeRef.current).toISOString()
-          : endedAt;
-        const duration  = startTimeRef.current
-          ? Math.floor((Date.now() - startTimeRef.current) / 1000)
-          : 0;
-
+    return () => {
+      clearInterval(timerRef.current);
+      if (zp && typeof zp.destroy === "function") {
         try {
-          await fetch(`${backendUrl}/api/video/log`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              appointmentId: tokenData.appointmentId,
-              duration, startedAt, endedAt,
-              initiatedBy: role,
-            }),
-          });
-        } catch (_) {}
+          zp.destroy();
+        } catch {
+          // The SDK may already have torn the room down.
+        }
+      }
+    };
+  }, [tokenData, finaliseCall]);
 
-        setCallActive(false);
-        setStatus("Call ended");
-        if (onEnd) onEnd({ duration, startedAt, endedAt });
-      },
-    });
-
-    return () => { clearInterval(timerRef.current); };
-  }, [tokenData]);
+  if (error) {
+    return (
+      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-ink px-6 text-center">
+        <h1 className="text-xl font-semibold text-white">Video call unavailable</h1>
+        <p className="max-w-sm text-sm text-slate-300">{error}</p>
+        <button
+          type="button"
+          onClick={() => onEnd?.({ duration: 0 })}
+          className="rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-ink"
+        >
+          Back to appointments
+        </button>
+      </div>
+    );
+  }
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#0a0a0f] flex flex-col">
-      <div className="flex items-center justify-between px-5 py-3 bg-[#111118] border-b border-white/10 shrink-0">
+    <div className="fixed inset-0 z-50 flex flex-col bg-[#0a0a0f]">
+      <div className="flex shrink-0 items-center justify-between border-b border-white/10 bg-[#111118] px-5 py-3">
         <div className="flex items-center gap-3">
-          <span className="text-white font-bold text-base">CareOS</span>
-          <span className="w-px h-5 bg-white/20" />
-          <span className="text-xs text-white/50">Secure Video Consultation</span>
+          <span className="text-base font-bold text-white">CareOS</span>
+          <span className="h-5 w-px bg-white/20" />
+          <span className="text-xs text-white/60">Video consultation</span>
         </div>
         <div className="flex items-center gap-3">
           {callActive && (
-            <div className="flex items-center gap-2 bg-emerald-500/15 border border-emerald-500/30 rounded-full px-3 py-1">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="text-xs font-bold text-emerald-400">{fmtDuration(elapsed)}</span>
+            <div className="flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-3 py-1">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+              <span className="text-xs font-bold text-emerald-300">{fmtDuration(elapsed)}</span>
             </div>
           )}
-          <div className={`px-3 py-1 rounded-full text-xs font-semibold border ${
-            callActive
-              ? "bg-sky-500/15 border-sky-500/30 text-sky-400"
-              : "bg-white/5 border-white/10 text-white/50"
-          }`}>{status}</div>
+          <div
+            className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+              callActive
+                ? "border-sky-500/30 bg-sky-500/15 text-sky-300"
+                : "border-white/10 bg-white/5 text-white/60"
+            }`}
+          >
+            {status}
+          </div>
         </div>
       </div>
 
       <div ref={containerRef} className="flex-1 overflow-hidden" />
 
-      <div className="px-5 py-2 bg-[#111118] border-t border-white/10 flex items-center justify-between shrink-0">
-        <span className="text-xs text-white/40">
+      <div className="flex shrink-0 items-center justify-between border-t border-white/10 bg-[#111118] px-5 py-2">
+        <span className="text-xs text-white/50">
           {role === "patient"
             ? `Consulting with Dr. ${tokenData?.docName || "—"}`
             : `Patient: ${tokenData?.patientName || "—"}`}
         </span>
-        <span className="flex items-center gap-1.5 text-xs text-white/30">
-          <svg className="w-3 h-3 text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" strokeLinejoin="round"/>
+        <span className="flex items-center gap-1.5 text-xs text-white/40">
+          <svg className="h-3 w-3 text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" strokeLinejoin="round" />
           </svg>
-          End-to-end encrypted
+          Encrypted in transit
         </span>
       </div>
     </div>

@@ -1,357 +1,221 @@
 import validator from "validator";
 import bcrypt from "bcrypt";
-import userModel from "../models/userModel.js";
 import jwt from "jsonwebtoken";
 import { v2 as cloudinary } from "cloudinary";
+import userModel from "../models/userModel.js";
 import doctorModel from "../models/doctorModel.js";
 import appointmentModel from "../models/appointmentModel.js";
+import { ok, fail, notFound, forbidden, errorMessage } from "../utils/http.js";
+import { SLOT_DATE_PATTERN, SLOT_TIME_PATTERN, releaseSlot } from "../utils/slots.js";
+import { removeTempFile } from "../middlewares/multer.js";
 
-// API TO REGISTER USER
-const registerUser = async (req, res) => {
+const SALT_ROUNDS = 10;
+
+const publicUser = (user) => {
+  const data = user.toObject ? user.toObject() : user;
+  delete data.password;
+  return data;
+};
+
+// ─── Register ──────────────────────────────────────────────────────────────────
+export const registerUser = async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const name = String(req.body.name || "").trim();
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const password = String(req.body.password || "");
 
-    if (!name || !password || !email) {
-      return res.json({
-        success: false,
-        message: "Missing Details",
-      });
-    }
+    if (!name || !email || !password) return fail(res, "Please fill in your name, email and password");
+    if (name.length > 80) return fail(res, "Name is too long");
+    if (!validator.isEmail(email)) return fail(res, "Enter a valid email");
+    if (password.length < 8) return fail(res, "Password must be at least 8 characters");
 
-    if (!validator.isEmail(email)) {
-      return res.json({
-        success: false,
-        message: "Enter a valid email",
-      });
-    }
+    const exists = await userModel.exists({ email });
+    if (exists) return fail(res, "An account with this email already exists", 409);
 
-    if (password.length < 8) {
-      return res.json({
-        success: false,
-        message: "Enter a strong password",
-      });
-    }
+    const hashedPassword = await bcrypt.hash(password, SALT_ROUNDS);
+    const user = await userModel.create({ name, email, password: hashedPassword });
+    const token = jwt.sign({ id: user._id, role: "user" }, process.env.JWT_SECRET, { expiresIn: "7d" });
 
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(password, salt);
-
-    const newUser = new userModel({
-      name,
-      email,
-      password: hashedPassword,
-    });
-
-    const user = await newUser.save();
-
-    const token = jwt.sign(
-      { id: user._id },
-      process.env.JWT_SECRET
-    );
-
-    res.json({
-      success: true,
-      token,
-    });
+    return ok(res, { token });
   } catch (error) {
-    console.log(error);
-    res.json({
-      success: false,
-      message: error.message,
-    });
+    return fail(res, errorMessage(error, "Could not create your account"));
   }
 };
 
-// API for user login
-const loginUser = async (req, res) => {
+// ─── Login ─────────────────────────────────────────────────────────────────────
+export const loginUser = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const password = String(req.body.password || "");
+    if (!email || !password) return fail(res, "Enter your email and password");
 
     const user = await userModel.findOne({ email });
+    if (!user) return fail(res, "Invalid email or password", 401);
 
-    if (!user) {
-      return res.json({
-        success: false,
-        message: "user does not exist",
-      });
-    }
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) return fail(res, "Invalid email or password", 401);
 
-    const isMatch = await bcrypt.compare(
-      password,
-      user.password
-    );
-
-    if (isMatch) {
-      const token = jwt.sign(
-        { id: user._id },
-        process.env.JWT_SECRET
-      );
-
-      res.json({
-        success: true,
-        token,
-      });
-    } else {
-      res.json({
-        success: false,
-        message: "Invalid credentials",
-      });
-    }
+    const token = jwt.sign({ id: user._id, role: "user" }, process.env.JWT_SECRET, { expiresIn: "7d" });
+    return ok(res, { token });
   } catch (error) {
-    console.log(error);
-    res.json({
-      success: false,
-      message: error.message,
-    });
+    return fail(res, errorMessage(error, "Could not sign you in"));
   }
 };
 
-// GET USER PROFILE
-const getProfile = async (req, res) => {
+// ─── Profile ───────────────────────────────────────────────────────────────────
+export const getProfile = async (req, res) => {
   try {
-    const userId = req.userId;
-
-    const userData = await userModel
-      .findById(userId)
-      .select("-password");
-
-    if (!userData) {
-      return res.json({
-        success: false,
-        message: "User not found",
-      });
-    }
-
-    res.json({
-      success: true,
-      userData,
-    });
+    const userData = await userModel.findById(req.userId).select("-password");
+    if (!userData) return notFound(res, "User not found");
+    return ok(res, { userData });
   } catch (error) {
-    console.log(error);
-    res.json({
-      success: false,
-      message: error.message,
-    });
+    return fail(res, errorMessage(error));
   }
 };
 
-// UPDATE USER PROFILE (FIXED)
-const updateProfile = async (req, res) => {
+export const updateProfile = async (req, res) => {
   try {
-    const { name, phone, address, dob, gender } =
-      req.body;
+    const { name, phone, address, dob, gender } = req.body;
+    const cleanName = String(name || "").trim();
+    const cleanPhone = String(phone || "").trim();
 
-    const userId = req.userId;
-    const imageFile = req.file;
-
-    if (!name || !phone || !dob || !gender) {
-      return res.json({
-        success: false,
-        message: "Data Missing",
-      });
+    if (!cleanName || !cleanPhone || !dob || !gender) {
+      removeTempFile(req.file?.path);
+      return fail(res, "Name, phone, date of birth and gender are required");
+    }
+    if (!/^[+\d][\d\s-]{6,17}$/.test(cleanPhone)) {
+      removeTempFile(req.file?.path);
+      return fail(res, "Enter a valid phone number");
     }
 
-    let updateData = {
-      name,
-      phone,
-      address: JSON.parse(address),
-      dob,
-      gender,
+    let parsedAddress = {};
+    if (address) {
+      try {
+        parsedAddress = typeof address === "string" ? JSON.parse(address) : address;
+      } catch {
+        removeTempFile(req.file?.path);
+        return fail(res, "Invalid address");
+      }
+    }
+
+    const updateData = {
+      name: cleanName,
+      phone: cleanPhone,
+      address: {
+        line1: String(parsedAddress?.line1 || "").slice(0, 160),
+        line2: String(parsedAddress?.line2 || "").slice(0, 160),
+      },
+      dob: String(dob),
+      gender: String(gender),
     };
 
-    // upload image to cloudinary
-    if (imageFile) {
-      const imageUpload =
-        await cloudinary.uploader.upload(
-          imageFile.path,
-          { resource_type: "image" }
-        );
-
+    if (req.file) {
+      const imageUpload = await cloudinary.uploader.upload(req.file.path, {
+        folder: "users",
+        resource_type: "image",
+      });
       updateData.image = imageUpload.secure_url;
     }
 
     const updatedUser = await userModel
-      .findByIdAndUpdate(userId, updateData, {
-        new: true,
-      })
+      .findByIdAndUpdate(req.userId, updateData, { new: true, runValidators: true })
       .select("-password");
 
-    res.json({
-      success: true,
-      message: "Profile Updated",
-      userData: updatedUser,
-    });
+    return ok(res, { message: "Profile updated", userData: updatedUser });
   } catch (error) {
-    console.log(error);
-    res.json({
-      success: false,
-      message: error.message,
-    });
+    return fail(res, errorMessage(error, "Could not update profile"));
+  } finally {
+    removeTempFile(req.file?.path);
   }
 };
 
-// BOOK APPOINTMENT
-const bookAppointment = async (req, res) => {
+// ─── Book appointment ──────────────────────────────────────────────────────────
+export const bookAppointment = async (req, res) => {
   try {
     const userId = req.userId;
     const { docId, slotDate, slotTime } = req.body;
 
-    const docData = await doctorModel
-      .findById(docId)
-      .select("-password");
-
-    if (!docData) {
-      return res.json({
-        success: false,
-        message: "Doctor not found",
-      });
+    if (!docId || !slotDate || !slotTime) return fail(res, "Doctor, date and time are required");
+    if (!SLOT_DATE_PATTERN.test(slotDate) || !SLOT_TIME_PATTERN.test(slotTime)) {
+      return fail(res, "Invalid slot");
     }
 
-    if (!docData.available) {
-      return res.json({
-        success: false,
-        message: "Doctor not available",
-      });
-    }
+    const doctor = await doctorModel.findById(docId).select("-password -slots_booked");
+    if (!doctor) return notFound(res, "Doctor not found");
+    if (!doctor.available) return fail(res, "This doctor is not accepting appointments right now");
 
-    let slots_booked = docData.slots_booked || {};
-
-    if (slots_booked[slotDate]) {
-      if (
-        slots_booked[slotDate].includes(slotTime)
-      ) {
-        return res.json({
-          success: false,
-          message: "Slot not available",
-        });
-      } else {
-        slots_booked[slotDate].push(slotTime);
-      }
-    } else {
-      slots_booked[slotDate] = [slotTime];
-    }
-
-    const userData = await userModel
-      .findById(userId)
-      .select("-password");
-
-    const appointmentData = {
-      userId,
-      docId,
-      userData,
-      docData,
-      amount: docData.fees,
-      slotDate,
-      slotTime,
-      date: Date.now(),
-    };
-
-    const newAppointment = new appointmentModel(
-      appointmentData
+    // Atomic reservation: the $ne guard means two concurrent requests for the
+    // same slot cannot both succeed.
+    const reserved = await doctorModel.findOneAndUpdate(
+      { _id: docId, available: true, [`slots_booked.${slotDate}`]: { $ne: slotTime } },
+      { $push: { [`slots_booked.${slotDate}`]: slotTime } },
+      { new: true }
     );
+    if (!reserved) return fail(res, "That slot has just been booked. Please choose another time.", 409);
 
-    await newAppointment.save();
+    try {
+      const userData = await userModel.findById(userId).select("-password");
+      if (!userData) return notFound(res, "User not found");
 
-    await doctorModel.findByIdAndUpdate(docId, {
-      slots_booked,
-    });
+      await appointmentModel.create({
+        userId,
+        docId,
+        userData,
+        docData: doctor,
+        amount: doctor.fees,
+        slotDate,
+        slotTime,
+        date: Date.now(),
+      });
+    } catch (bookingError) {
+      // Give the slot back if the appointment could not be stored.
+      await doctorModel.findByIdAndUpdate(docId, {
+        $pull: { [`slots_booked.${slotDate}`]: slotTime },
+      });
+      throw bookingError;
+    }
 
-    res.json({
-      success: true,
-      message: "Appointment Booked",
-    });
+    return ok(res, { message: "Appointment booked" });
   } catch (error) {
-    console.error(error);
-    res.json({
-      success: false,
-      message: error.message,
-    });
+    return fail(res, errorMessage(error, "Could not book the appointment"));
   }
 };
 
-// LIST APPOINTMENTS
-const listAppointment = async (req, res) => {
+// ─── List appointments ─────────────────────────────────────────────────────────
+export const listAppointment = async (req, res) => {
   try {
-    const userId = req.userId;
-
-    const appointments =
-      await appointmentModel.find({ userId });
-
-    res.json({
-      success: true,
-      appointments,
-    });
+    const appointments = await appointmentModel.find({ userId: req.userId }).sort({ date: -1 });
+    return ok(res, { appointments });
   } catch (error) {
-    console.error(error);
-    res.json({
-      success: false,
-      message: error.message,
-    });
+    return fail(res, errorMessage(error));
   }
 };
 
-// CANCEL APPOINTMENT
-const cancelAppointment = async (req, res) => {
+// ─── Cancel appointment ────────────────────────────────────────────────────────
+export const cancelAppointment = async (req, res) => {
   try {
-    const userId = req.userId;
     const { appointmentId } = req.body;
+    if (!appointmentId) return fail(res, "Appointment id is required");
 
-    const appointmentData =
-      await appointmentModel.findById(
-        appointmentId
-      );
+    const appointment = await appointmentModel.findById(appointmentId);
+    if (!appointment) return notFound(res, "Appointment not found");
+    if (String(appointment.userId) !== String(req.userId)) return forbidden(res);
+    if (appointment.cancelled) return fail(res, "This appointment is already cancelled");
+    if (appointment.isCompleted) return fail(res, "Completed appointments cannot be cancelled");
 
-    if (
-      appointmentData.userId.toString() !== userId
-    ) {
-      return res.json({
-        success: false,
-        message: "Unauthorized action",
-      });
+    appointment.cancelled = true;
+    await appointment.save();
+
+    const doctor = await doctorModel.findById(appointment.docId).select("slots_booked");
+    if (doctor) {
+      const slots_booked = releaseSlot(doctor.slots_booked, appointment.slotDate, appointment.slotTime);
+      await doctorModel.findByIdAndUpdate(appointment.docId, { slots_booked });
     }
 
-    await appointmentModel.findByIdAndUpdate(
-      appointmentId,
-      { cancelled: true }
-    );
-
-    const { docId, slotDate, slotTime } =
-      appointmentData;
-
-    const doctorData =
-      await doctorModel.findById(docId);
-
-    let slots_booked =
-      doctorData.slots_booked;
-
-    slots_booked[slotDate] =
-      slots_booked[slotDate].filter(
-        (e) => e !== slotTime
-      );
-
-    await doctorModel.findByIdAndUpdate(
-      docId,
-      { slots_booked }
-    );
-
-    res.json({
-      success: true,
-      message: "Appointment Cancelled",
-    });
+    return ok(res, { message: "Appointment cancelled" });
   } catch (error) {
-    console.error(error);
-    res.json({
-      success: false,
-      message: error.message,
-    });
+    return fail(res, errorMessage(error, "Could not cancel the appointment"));
   }
 };
 
-export {
-  registerUser,
-  loginUser,
-  getProfile,
-  updateProfile,
-  bookAppointment,
-  listAppointment,
-  cancelAppointment,
-};
+export { publicUser };
