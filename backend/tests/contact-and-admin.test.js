@@ -209,6 +209,24 @@ describe("admin adds doctors", () => {
     assert.equal(missing.status, 400);
   });
 
+  test("wrong upload field names and disallowed file types return 400, not 500", async () => {
+    const adminToken = await loginAdmin();
+
+    const wrongField = await api()
+      .post("/api/admin/add-doctor")
+      .set("atoken", adminToken)
+      .attach("photo", Buffer.from("fake-png-bytes"), { filename: "doctor.png", contentType: "image/png" });
+    assert.equal(wrongField.status, 400);
+    assert.equal(wrongField.body.success, false);
+
+    const svg = await api()
+      .post("/api/admin/add-doctor")
+      .set("atoken", adminToken)
+      .attach("image", Buffer.from("<svg/>"), { filename: "doctor.svg", contentType: "image/svg+xml" });
+    assert.equal(svg.status, 400);
+    assert.match(svg.body.message, /only jpg/i);
+  });
+
   test("admin can toggle a doctor's availability", async () => {
     const { doctor } = await createDoctor();
     const adminToken = await loginAdmin();
@@ -227,5 +245,67 @@ describe("admin adds doctors", () => {
       .set(aAuth(adminToken))
       .send({ docId: "64b000000000000000000000" });
     assert.equal(missing.status, 404);
+  });
+});
+
+describe("doctor profile updates", () => {
+  test("omitting available preserves availability and untrusted image URLs are ignored", async () => {
+    const { doctor, token: doctorToken } = await createDoctor();
+    const base = {
+      name: "Dr. Test Doctor",
+      about: "Updated about text",
+      degree: "MBBS, MD",
+      speciality: "Cardiologist",
+      experience: "8 Years",
+      licenceNo: "LIC-2026-01",
+      fees: "650",
+      address: JSON.stringify({ line1: "2 New Road", line2: "Mumbai" }),
+    };
+
+    const omitted = await api()
+      .post("/api/doctor/update-profile")
+      .set("dtoken", doctorToken)
+      .send({ ...base, image: "https://evil.example.com/doctor.png" });
+    assert.equal(omitted.status, 200);
+    assert.equal(omitted.body.profileData.available, true, "omitting available must not disable the doctor");
+    assert.equal(omitted.body.profileData.fees, 650);
+    assert.equal(omitted.body.profileData.image, doctor.image, "foreign image URLs are ignored");
+
+    const disabled = await api()
+      .post("/api/doctor/update-profile")
+      .set("dtoken", doctorToken)
+      .send({ ...base, available: false });
+    assert.equal(disabled.body.profileData.available, false);
+
+    const cloudinaryUrl = "https://res.cloudinary.com/demo/image/upload/doctors/updated.png";
+    const updated = await api()
+      .post("/api/doctor/update-profile")
+      .set("dtoken", doctorToken)
+      .send({ ...base, image: cloudinaryUrl });
+    assert.equal(updated.body.profileData.image, cloudinaryUrl);
+    assert.equal(updated.body.profileData.available, false, "availability is preserved when still omitted");
+  });
+});
+
+describe("optional-auth identification", () => {
+  test("an invalid patient token does not hide a valid doctor session", async () => {
+    const { doctor, token: doctorToken } = await createDoctor();
+    const sent = await api()
+      .post("/api/contact/send")
+      .set("token", "not-a-valid-jwt")
+      .set("dtoken", doctorToken)
+      .send({
+        name: "Dr. Test Doctor",
+        email: doctor.email,
+        subject: "Question about a visit",
+        message: "Hello, could we reschedule?",
+      });
+    assert.equal(sent.status, 200);
+    assert.equal(sent.body.success, true);
+
+    const { default: Message } = await import("../models/Message.js");
+    const stored = await Message.findById(sent.body.id);
+    assert.equal(stored.senderType, "doctor");
+    assert.equal(String(stored.doctorId), String(doctor._id));
   });
 });

@@ -142,6 +142,66 @@ describe("call history", () => {
     assert.equal(adminView.status, 200);
   });
 
+  test("rejects invalid or reversed timestamps and cancelled appointments", async () => {
+    const { user, doctorToken, appointment } = await setupAppointment();
+    const now = new Date();
+    const earlier = new Date(now.getTime() - 60000).toISOString();
+
+    const reversed = await api()
+      .post("/api/video/log")
+      .set("dtoken", doctorToken)
+      .send({ appointmentId: appointment._id, duration: 10, startedAt: now.toISOString(), endedAt: earlier });
+    assert.equal(reversed.status, 400);
+
+    const invalid = await api()
+      .post("/api/video/log")
+      .set("dtoken", doctorToken)
+      .send({ appointmentId: appointment._id, duration: 10, startedAt: "not-a-date", endedAt: now.toISOString() });
+    assert.equal(invalid.status, 400);
+
+    const missing = await api().post("/api/video/log").set("dtoken", doctorToken).send({ duration: 10 });
+    assert.equal(missing.status, 400);
+
+    await api()
+      .post("/api/user/cancel-appointment")
+      .set("token", user.token)
+      .send({ appointmentId: appointment._id });
+    const cancelled = await api()
+      .post("/api/video/log")
+      .set("dtoken", doctorToken)
+      .send({ appointmentId: appointment._id, duration: 10 });
+    assert.equal(cancelled.status, 400);
+    assert.match(cancelled.body.message, /cancelled/i);
+  });
+
+  test("derives initiatedBy from the session and keeps only the latest 50 entries", async () => {
+    const { user, doctorToken, appointment } = await setupAppointment();
+    const now = new Date();
+    const startedAt = new Date(now.getTime() - 1000).toISOString();
+    const endedAt = now.toISOString();
+
+    for (let i = 0; i < 55; i += 1) {
+      const response = await api()
+        .post("/api/video/log")
+        .set("dtoken", doctorToken)
+        .send({ appointmentId: appointment._id, duration: i, startedAt, endedAt, initiatedBy: "patient" });
+      assert.equal(response.body.success, true);
+    }
+
+    // A patient request claiming "doctor" is recorded as "patient".
+    const patientLog = await api()
+      .post("/api/video/log")
+      .set("token", user.token)
+      .send({ appointmentId: appointment._id, duration: 5, startedAt, endedAt, initiatedBy: "doctor" });
+    assert.equal(patientLog.body.success, true);
+
+    const history = await api().get(`/api/video/history/${appointment._id}`).set("token", user.token);
+    assert.equal(history.body.callHistory.length, 50);
+    assert.equal(history.body.callHistory[0].initiatedBy, "doctor", "the doctor's requests are always doctor-initiated");
+    assert.equal(history.body.callHistory.at(-1).initiatedBy, "patient");
+    assert.equal(history.body.callHistory.at(-1).duration, 5);
+  });
+
   test("outsiders and anonymous callers cannot read or write call history", async () => {
     const { appointment } = await setupAppointment();
     const intruder = await registerUser();

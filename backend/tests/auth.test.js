@@ -62,6 +62,31 @@ describe("patient registration and login", () => {
     assert.match(second.body.message, /already exists/i);
   });
 
+  test("rejects passwords longer than bcrypt's 72-byte limit", async () => {
+    const response = await api().post("/api/user/register").send({
+      name: "Long Password", email: "long@example.com", password: "a".repeat(73),
+    });
+    assert.equal(response.status, 400);
+    assert.match(response.body.message, /72/);
+
+    const multibyte = await api().post("/api/user/register").send({
+      name: "Multi Byte", email: "bytes@example.com", password: "é".repeat(37),
+    });
+    assert.equal(multibyte.status, 400, "37 two-byte characters exceed 72 bytes");
+  });
+
+  test("concurrent registrations for the same email produce one account and one 409", async () => {
+    const payload = { name: "Racer", email: "race@example.com", password: "Password123" };
+    const results = await Promise.all([
+      api().post("/api/user/register").send(payload),
+      api().post("/api/user/register").send(payload),
+    ]);
+    assert.equal(results.filter((response) => response.status === 200).length, 1);
+    const conflicts = results.filter((response) => response.status === 409);
+    assert.equal(conflicts.length, 1);
+    assert.match(conflicts[0].body.message, /already exists/i);
+  });
+
   test("logs in with valid credentials and rejects bad passwords", async () => {
     const user = await registerUser({ email: "login@example.com" });
 
@@ -131,6 +156,19 @@ describe("authorization guards", () => {
       .send({ email: TEST_ENV.ADMIN_EMAIL, password: "wrong" });
     assert.equal(response.status, 401);
     assert.equal(response.body.success, false);
+  });
+
+  test("admin login trims and lower-cases the email but still requires the exact password", async () => {
+    const response = await api()
+      .post("/api/admin/login")
+      .send({ email: `  ${TEST_ENV.ADMIN_EMAIL.toUpperCase()} `, password: TEST_ENV.ADMIN_PASSWORD });
+    assert.equal(response.status, 200);
+    assert.equal(response.body.success, true);
+
+    const wrongPassword = await api()
+      .post("/api/admin/login")
+      .send({ email: TEST_ENV.ADMIN_EMAIL, password: `${TEST_ENV.ADMIN_PASSWORD} ` });
+    assert.equal(wrongPassword.status, 401);
   });
 
   test("doctor login is generic about which credential failed", async () => {

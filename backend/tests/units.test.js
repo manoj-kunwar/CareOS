@@ -6,8 +6,10 @@ import {
   calculateAge,
   isSlotBooked,
   latestFirst,
+  normaliseSlotTime,
   parseSlotDate,
   releaseSlot,
+  slotTimePattern,
   summariseAppointments,
 } from "../utils/slots.js";
 import { generateToken04 } from "../utils/zegoToken.js";
@@ -24,6 +26,35 @@ describe("slot helpers", () => {
     assert.equal(parseSlotDate("2026-12-25"), null);
     assert.equal(parseSlotDate(""), null);
     assert.equal(parseSlotDate(undefined), null);
+  });
+
+  test("normaliseSlotTime canonicalises valid times and rejects invalid ones", () => {
+    assert.equal(normaliseSlotTime("10:00 AM"), "10:00 AM");
+    assert.equal(normaliseSlotTime("10:00 am"), "10:00 AM");
+    assert.equal(normaliseSlotTime("07:30 pm"), "7:30 PM");
+    assert.equal(normaliseSlotTime("7:30\u202fPM"), "7:30 PM");
+    assert.equal(normaliseSlotTime("7:30\u00a0AM"), "7:30 AM");
+    assert.equal(normaliseSlotTime(" 12:00 AM "), "12:00 AM");
+    assert.equal(normaliseSlotTime("12:59 PM"), "12:59 PM");
+
+    const invalid = ["0:30 AM", "13:00 PM", "10:60 AM", "14:00", "10am", "", null, undefined, 1000];
+    for (const value of invalid) {
+      assert.equal(normaliseSlotTime(value), null, `${String(value)} must be rejected`);
+    }
+  });
+
+  test("slotTimePattern matches legacy spellings of the same clock time", () => {
+    const pattern = slotTimePattern("7:30 PM");
+    assert.ok(pattern instanceof RegExp);
+    assert.equal(pattern.test("7:30 PM"), true);
+    assert.equal(pattern.test("07:30 PM"), true);
+    assert.equal(pattern.test("7:30\u202fpm"), true);
+    assert.equal(pattern.test("7:30\u00a0PM"), true);
+    assert.equal(pattern.test("7:30 AM"), false);
+    assert.equal(pattern.test("17:30 PM"), false);
+    assert.equal(slotTimePattern("not a time"), null);
+    assert.equal(slotTimePattern("10:00 AM").test("10:00 AM"), true);
+    assert.equal(slotTimePattern("10:00 AM").test("100:00 AM"), false);
   });
 
   test("isSlotBooked only matches the exact date and time", () => {

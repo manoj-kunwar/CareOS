@@ -61,6 +61,40 @@ describe("patient reviews", () => {
     assert.match(duplicate.body.message, /already reviewed/i);
   });
 
+  test("publishes the signed-in patient's name even when the body supplies another", async () => {
+    const user = await registerUser();
+    const { doctor } = await createDoctor();
+
+    const created = await addReview(user.token, doctor._id, { patientName: "Someone Else" });
+    assert.equal(created.status, 200);
+    assert.equal(created.body.review.patientName, user.name);
+
+    const publicList = await api().get(`/api/reviews/${doctor._id}`);
+    assert.equal(publicList.body.reviews[0].patientName, user.name);
+    assert.notEqual(publicList.body.reviews[0].patientName, "Someone Else");
+  });
+
+  test("simultaneous submissions create exactly one review per patient and doctor", async () => {
+    const user = await registerUser();
+    const { doctor } = await createDoctor();
+
+    const results = await Promise.all([
+      addReview(user.token, doctor._id, { rating: 5 }),
+      addReview(user.token, doctor._id, { rating: 3, comment: "Second attempt" }),
+    ]);
+    assert.equal(results.filter((response) => response.status === 200).length, 1);
+    const conflicts = results.filter((response) => response.status === 409);
+    assert.equal(conflicts.length, 1);
+    assert.match(conflicts[0].body.message, /already reviewed/i);
+
+    const publicList = await api().get(`/api/reviews/${doctor._id}`);
+    assert.equal(publicList.body.reviews.length, 1);
+
+    const { default: doctorModel } = await import("../models/doctorModel.js");
+    const updated = await doctorModel.findById(doctor._id);
+    assert.equal(updated.totalReviews, 1);
+  });
+
   test("validates rating, comment, doctor id and requires a session", async () => {
     const user = await registerUser();
     const { doctor } = await createDoctor();

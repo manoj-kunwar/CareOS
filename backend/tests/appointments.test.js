@@ -84,6 +84,89 @@ describe("booking appointments", () => {
       .send({ docId: doctor._id, slotDate: "25_12_2026", slotTime: "10:00 AM" });
     assert.equal(response.status, 401);
   });
+
+  test("stores canonical slot times and treats legacy spellings as the same slot", async () => {
+    const user = await registerUser();
+    const otherUser = await registerUser();
+    const { doctor } = await createDoctor();
+    const { default: doctorModel } = await import("../models/doctorModel.js");
+
+    const variant = await bookSlot(user.token, doctor._id, "25_12_2026", "10:00 am");
+    assert.equal(variant.status, 200);
+    assert.deepEqual(
+      (await doctorModel.findById(doctor._id)).slots_booked["25_12_2026"],
+      ["10:00 AM"],
+      "the stored time is canonical"
+    );
+    const list = await api().get("/api/user/appointments").set(auth(user.token));
+    assert.equal(list.body.appointments[0].slotTime, "10:00 AM");
+
+    const sameTime = await bookSlot(otherUser.token, doctor._id, "25_12_2026", "10:00 AM");
+    assert.equal(sameTime.status, 409);
+
+    // A booking stored by an older client as "07:30 PM" still blocks "7:30 PM".
+    await doctorModel.findByIdAndUpdate(doctor._id, {
+      $push: { "slots_booked.25_12_2026": "07:30 PM" },
+    });
+    const legacyConflict = await bookSlot(otherUser.token, doctor._id, "25_12_2026", "7:30 PM");
+    assert.equal(legacyConflict.status, 409);
+  });
+
+  test("rejects impossible calendar dates and invalid clock times", async () => {
+    const user = await registerUser();
+    const { doctor } = await createDoctor();
+    const invalid = [
+      ["31_02_2026", "10:00 AM"],
+      ["99_99_2026", "10:00 AM"],
+      ["25_13_2026", "10:00 AM"],
+      ["25_12_2026", "13:00 PM"],
+      ["25_12_2026", "0:30 AM"],
+      ["25_12_2026", "10:60 AM"],
+      ["25_12_2026", "14:00"],
+    ];
+    for (const [slotDate, slotTime] of invalid) {
+      const response = await bookSlot(user.token, doctor._id, slotDate, slotTime);
+      assert.equal(response.status, 400, `${slotDate} ${slotTime} must be rejected`);
+    }
+  });
+
+  test("releases the slot when the patient account no longer exists", async () => {
+    const user = await registerUser();
+    const { doctor } = await createDoctor();
+    const { default: userModel } = await import("../models/userModel.js");
+    const { default: doctorModel } = await import("../models/doctorModel.js");
+
+    await userModel.deleteOne({ email: user.email });
+    const response = await bookSlot(user.token, doctor._id);
+    assert.equal(response.status, 404);
+    const stored = await doctorModel.findById(doctor._id);
+    assert.deepEqual(stored.slots_booked, {}, "no slot may remain reserved after the failed booking");
+  });
+
+  test("annotates appointments with whether the patient has reviewed the doctor", async () => {
+    const user = await registerUser();
+    const { doctor, token: doctorToken } = await createDoctor();
+    await bookSlot(user.token, doctor._id);
+    const { default: appointmentModel } = await import("../models/appointmentModel.js");
+    const appointment = await appointmentModel.findOne({ docId: doctor._id });
+    await api()
+      .post("/api/doctor/complete-appointment")
+      .set(dAuth(doctorToken))
+      .send({ appointmentId: appointment._id });
+
+    const before = await api().get("/api/user/appointments").set(auth(user.token));
+    assert.equal(before.body.appointments[0].isCompleted, true);
+    assert.equal(before.body.appointments[0].reviewed, false);
+
+    const review = await api()
+      .post("/api/reviews/add")
+      .set(auth(user.token))
+      .send({ doctorId: doctor._id, rating: 5, comment: "Excellent care" });
+    assert.equal(review.status, 200);
+
+    const after = await api().get("/api/user/appointments").set(auth(user.token));
+    assert.equal(after.body.appointments[0].reviewed, true);
+  });
 });
 
 describe("cancelling appointments", () => {
@@ -137,6 +220,50 @@ describe("cancelling appointments", () => {
       .send({ appointmentId: appointment._id });
     assert.equal(response.status, 403);
     assert.equal((await appointmentModel.findById(appointment._id)).cancelled, false);
+  });
+
+  test("cancelling releases legacy-formatted stored times without touching other slots", async () => {
+    const user = await registerUser();
+    const { doctor } = await createDoctor();
+    await bookSlot(user.token, doctor._id, "25_12_2026", "7:30 PM");
+    const { default: doctorModel } = await import("../models/doctorModel.js");
+    // Simulate a legacy zero-padded entry alongside another patient's booking.
+    await doctorModel.findByIdAndUpdate(doctor._id, {
+      $set: { "slots_booked.25_12_2026": ["07:30 PM", "9:00 AM"] },
+    });
+    const { default: appointmentModel } = await import("../models/appointmentModel.js");
+    const appointment = await appointmentModel.findOne({ docId: doctor._id });
+
+    const cancelled = await api()
+      .post("/api/user/cancel-appointment")
+      .set(auth(user.token))
+      .send({ appointmentId: appointment._id });
+    assert.equal(cancelled.body.success, true);
+
+    const stored = await doctorModel.findById(doctor._id);
+    assert.deepEqual(stored.slots_booked["25_12_2026"], ["9:00 AM"]);
+  });
+
+  test("cancelling never drops a slot booked concurrently for another time", async () => {
+    const user = await registerUser();
+    const otherUser = await registerUser();
+    const { doctor } = await createDoctor();
+    await bookSlot(user.token, doctor._id, "25_12_2026", "10:00 AM");
+    const { default: appointmentModel } = await import("../models/appointmentModel.js");
+    const appointment = await appointmentModel.findOne({ docId: doctor._id });
+
+    const [, booking] = await Promise.all([
+      api()
+        .post("/api/user/cancel-appointment")
+        .set(auth(user.token))
+        .send({ appointmentId: appointment._id }),
+      bookSlot(otherUser.token, doctor._id, "25_12_2026", "10:30 AM"),
+    ]);
+    assert.equal(booking.body.success, true);
+
+    const { default: doctorModel } = await import("../models/doctorModel.js");
+    const stored = await doctorModel.findById(doctor._id);
+    assert.deepEqual(stored.slots_booked["25_12_2026"], ["10:30 AM"]);
   });
 
   test("completed appointments cannot be cancelled by the patient", async () => {
@@ -315,5 +442,39 @@ describe("patient profile updates", () => {
     const badAddress = await api().post("/api/user/update-profile").set(auth(user.token)).send({ ...base, address: "{broken" });
     assert.equal(badAddress.status, 400);
     assert.match(badAddress.body.message, /invalid address/i);
+  });
+
+  test("rejects impossible or future dates of birth and unknown genders", async () => {
+    const user = await registerUser();
+    const base = {
+      name: "Name", phone: "+91 98765 43210", address: JSON.stringify({ line1: "a", line2: "b" }),
+      dob: "1995-05-10", gender: "Female",
+    };
+    const invalid = [
+      { dob: "10-05-1995" },
+      { dob: "1995-02-31" },
+      { dob: "2999-01-01" },
+      { dob: "1850-01-01" },
+      { gender: "Robot" },
+      { name: "x".repeat(81) },
+    ];
+    for (const patch of invalid) {
+      const response = await api().post("/api/user/update-profile").set(auth(user.token)).send({ ...base, ...patch });
+      assert.equal(response.status, 400, JSON.stringify(patch));
+      assert.equal(response.body.success, false);
+    }
+  });
+
+  test("returns 404 when the patient account no longer exists", async () => {
+    const user = await registerUser();
+    const { default: userModel } = await import("../models/userModel.js");
+    await userModel.deleteOne({ email: user.email });
+
+    const response = await api().post("/api/user/update-profile").set(auth(user.token)).send({
+      name: "Name", phone: "+91 98765 43210", address: JSON.stringify({ line1: "a", line2: "b" }),
+      dob: "1995-05-10", gender: "Female",
+    });
+    assert.equal(response.status, 404);
+    assert.equal(response.body.success, false);
   });
 });
