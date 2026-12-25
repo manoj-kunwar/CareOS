@@ -84,7 +84,7 @@ const Login = () => {
       <div className="flex flex-col justify-center bg-white px-4 py-12 sm:px-10 lg:px-16">
         <div className="mx-auto w-full max-w-md">
           <Link to="/" className="inline-block rounded-lg" aria-label="CareOS home">
-            <img src={assets.logo} alt="CareOS" className="h-11 w-auto" />
+            <img src={assets.logo} alt="CareOS" width="206" height="200" className="h-11 w-auto" />
           </Link>
 
           <div className="mt-8">

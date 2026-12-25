@@ -50,7 +50,7 @@ const Login = () => {
     <main className="flex min-h-screen">
       <section className="flex flex-1 flex-col justify-center bg-white px-4 py-12 sm:px-10">
         <div className="mx-auto w-full max-w-sm">
-          <img src={assets.admin_logo} alt="CareOS" className="h-11 w-auto object-contain" />
+          <img src={assets.admin_logo} alt="CareOS" width="206" height="200" className="h-11 w-auto object-contain" />
 
           <h1 className="mt-8 text-2xl font-bold tracking-tight text-ink">Sign in to CareOS</h1>
           <p className="mt-1 text-sm text-muted">

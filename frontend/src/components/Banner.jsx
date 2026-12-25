@@ -56,14 +56,14 @@ const Banner = () => {
           <div className="overflow-hidden rounded-[2rem] bg-primary px-6 py-10 text-white sm:px-12 sm:py-14">
             <div className="grid items-center gap-10 lg:grid-cols-[1.2fr_1fr]">
               <div>
-                <p className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold">
+                <p className="inline-flex items-center gap-2 rounded-full bg-primary-900/70 px-3.5 py-1.5 text-xs font-semibold">
                   <span className="h-2 w-2 rounded-full bg-emerald-300" aria-hidden="true" />
                   Verified doctor profiles
                 </p>
                 <h2 id="cta-heading" className="mt-5 text-3xl font-bold leading-tight sm:text-4xl">
                   Ready to see a doctor?
                 </h2>
-                <p className="mt-4 max-w-lg text-sm leading-6 text-primary-100 sm:text-base">
+                <p className="mt-4 max-w-lg text-sm leading-6 text-primary-50 sm:text-base">
                   Create a free account, choose a specialist and book a time that
                   fits your day.
                 </p>

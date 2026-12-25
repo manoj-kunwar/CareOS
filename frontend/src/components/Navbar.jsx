@@ -77,7 +77,7 @@ const Navbar = () => {
     <header className="fixed inset-x-0 top-0 z-50 border-b border-line bg-white/95 backdrop-blur">
       <div className="container-page flex h-20 items-center justify-between gap-4">
         <Link to="/" className="flex shrink-0 items-center gap-2 rounded-lg" aria-label="CareOS home">
-          <img src={assets.logo} alt="CareOS" className="h-12 w-auto object-contain" />
+          <img src={assets.logo} alt="CareOS" width="206" height="200" className="h-12 w-auto object-contain" />
         </Link>
 
         {/* Desktop navigation */}
@@ -180,7 +180,7 @@ const Navbar = () => {
             className="absolute inset-y-0 right-0 flex w-[min(20rem,88vw)] flex-col bg-white shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-line px-5 py-4">
-              <img src={assets.logo} alt="CareOS" className="h-10 w-auto" />
+              <img src={assets.logo} alt="CareOS" width="206" height="200" className="h-10 w-auto" />
               <button
                 type="button"
                 onClick={() => setMenuOpen(false)}

@@ -27,7 +27,7 @@ const Navbar = () => {
       <div className="mx-auto flex max-w-screen-2xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-4">
           <a href="/" className="rounded-lg" aria-label="CareOS dashboard home">
-            <img className="h-10 w-auto object-contain" src={assets.admin_logo} alt="CareOS" />
+            <img className="h-10 w-auto object-contain" src={assets.admin_logo} alt="CareOS" width="206" height="200" />
           </a>
           <span className="hidden h-6 w-px bg-line sm:block" aria-hidden="true" />
           <span className="hidden text-xs font-semibold uppercase tracking-widest text-muted sm:block">

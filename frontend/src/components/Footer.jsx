@@ -11,7 +11,7 @@ const Footer = () => {
       <div className="container-page grid gap-10 py-12 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
           <Link to="/" aria-label="CareOS home" className="inline-block rounded-lg">
-            <img src={assets.logo} alt="CareOS" className="h-12 w-auto rounded-lg bg-white/95 px-2 py-1" />
+            <img src={assets.logo} alt="CareOS" width="206" height="200" className="h-12 w-auto rounded-lg bg-white/95 px-2 py-1" />
           </Link>
           <p className="mt-4 max-w-sm text-sm leading-6 text-slate-300">
             CareOS helps patients find specialists, book appointments online and
