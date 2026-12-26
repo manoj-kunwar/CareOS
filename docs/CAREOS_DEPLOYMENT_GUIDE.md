@@ -4,7 +4,7 @@
 **Repository:** `manoj-kunwar/CareOS`, branch `main`
 **Audience:** repo owner / operator with access to Render and Vercel dashboards.
 
-> Status at time of writing (2026-12-26 release verification): the **Render API (`https://careos-ljoq.onrender.com`) is unreachable** (curl HTTP 000 after 20 s, 60 s and 100 s; TCP/TLS to Render's edge succeed but no byte is returned) and this environment has no Render dashboard or log access. Both Vercel production apps respond `200` and **were confirmed serving commit `7d8b92c`** (GitHub production deployments `8848923394` / `8848929930` succeeded; live assets SHA-256-identical to the local build). No production setting was changed in this round — every production change below requires the owner. Do not put real secrets in docs, commits, tickets or logs.
+> **Current production status (2026-12-26, verified):** the Render API is live at **`https://careos-nmob.onrender.com`** (service `CareOS`, `srv-dcnubg56e07s7394hhhg`, commit `82c955c`; `/api/health` → `200` with database up, Cloudinary and ZEGO configured). Both Vercel production apps deployed successfully from the same commit. Admin auth is database-backed (bcrypt-hashed `admins` collection); the `ADMIN_EMAIL`/`ADMIN_PASSWORD` env vars were removed from Render after the first admin was seeded and login continues to work. Earlier audit notes below that describe the retired `careos-ljoq` host or an unreachable API are historical. Never put real secrets in docs, commits, tickets or logs.
 
 ---
 
@@ -12,7 +12,7 @@
 
 | Component | Host | Source / root | Build | Start | Production URL |
 |---|---|---|---|---|---|
-| REST API | Render | `backend/` | `npm ci` | `npm start` (`node server.js`) | `https://careos-ljoq.onrender.com` |
+| REST API | Render | `backend/` | `npm ci` | `npm start` (`node server.js`) | `https://careos-nmob.onrender.com` |
 | Patient web app | Vercel | `frontend/` | `npm run build` | static (`dist/`) | `https://doctor-and-patient.vercel.app` |
 | Admin & doctor panel | Vercel | `admin/` | `npm run build` | static (`dist/`) | `https://doctor-and-patient-admin.vercel.app` |
 | Database | MongoDB Atlas | — | — | — | connection string in `MONGODB_URI` (Render env) |
@@ -21,13 +21,13 @@
 
 Runtime requirement: **Node.js ≥ 20.19** (enforced by `backend/package.json` `engines`; Mongoose 9 / MongoDB driver). Node 22 LTS is recommended.
 
-Both web apps commit a public `.env.production` that points `VITE_BACKEND_URL` at `https://careos-ljoq.onrender.com`, so a Vercel build works without dashboard env vars; dashboard variables take precedence. Each app has a `vercel.json` with SPA rewrites and security headers/CSP.
+Both web apps resolve the API URL at runtime (`resolveBackendUrl`): a missing or retired `VITE_BACKEND_URL` falls back to `https://careos-nmob.onrender.com`, and `vercel.json` CSP `connect-src` allows that host. Each app has a `vercel.json` with SPA rewrites and security headers/CSP.
 
 ---
 
 ## 2. Environment variables
 
-### 2.1 Backend (Render → service `careos-ljoq` → Environment)
+### 2.1 Backend (Render → service `CareOS` (`srv-dcnubg56e07s7394hhhg`) → Environment)
 
 | Variable | Required | Example / format | Notes |
 |---|---|---|---|
@@ -45,20 +45,22 @@ Both web apps commit a public `.env.production` that points `VITE_BACKEND_URL` a
 | `ZEGO_SERVER_SECRET` | For video | exactly 32 characters | Server-side only; never returned to clients. |
 | `RATE_LIMIT_*` | No | see §6 | Optional overrides for per-endpoint limits/windows (e.g. `RATE_LIMIT_ADMIN_LOGIN_MAX`). |
 
+Production note: once the first admin exists in MongoDB, `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `ADMIN_NAME` are not needed at runtime and have been removed from Render. Do not re-add static credentials — admin login is always verified against the database.
+
 Placeholder values (`replace-with…`, `your-…`, `<…>`) and missing required variables abort startup with a log line naming the variable only (never the value). Optional integrations that are missing/partial produce warnings; video endpoints return `503` and uploads fail, while listings/bookings continue to work.
 
 ### 2.2 Frontend (Vercel project for `frontend/`)
 
 | Variable | Required | Default in `.env.production` | Notes |
 |---|---|---|---|
-| `VITE_BACKEND_URL` | No (has default) | `https://careos-ljoq.onrender.com` | Public, baked into the bundle at build time. No trailing slash. |
+| `VITE_BACKEND_URL` | No (has default) | `https://careos-nmob.onrender.com` | Public, baked into the bundle at build time. No trailing slash. |
 | `VITE_SITE_URL` | No | `https://doctor-and-patient.vercel.app` | Canonical / Open Graph URLs. |
 
 ### 2.3 Admin (Vercel project for `admin/`)
 
 | Variable | Required | Default in `.env.production` | Notes |
 |---|---|---|---|
-| `VITE_BACKEND_URL` | No (has default) | `https://careos-ljoq.onrender.com` | Same as above. |
+| `VITE_BACKEND_URL` | No (has default) | `https://careos-nmob.onrender.com` | Same as above. |
 | `VITE_PATIENT_APP_URL` | No | `https://doctor-and-patient.vercel.app` | "Patient site" link in the staff navbar. |
 
 If the API hostname changes you must update **all** of: both `.env.production` files, `connect-src` in both `vercel.json` CSPs, and the Vercel dashboard env vars (if set).
@@ -71,7 +73,7 @@ Nothing in the application code can wake or repair a Render service from this en
 
 | Render setting | Value |
 |---|---|
-| Service | `careos-ljoq` (existing) |
+| Service | `CareOS` (`srv-dcnubg56e07s7394hhhg`, existing) |
 | Root Directory | `backend` |
 | Runtime | Node (22.x recommended; must be ≥ 20.19; set `NODE_VERSION=22` in env only if the runtime selector does not offer 22) |
 | Build Command | `npm ci` |
@@ -81,7 +83,7 @@ Nothing in the application code can wake or repair a Render service from this en
 
 Steps:
 
-1. **Open Render Dashboard → service `careos-ljoq` → Events / Logs.** Determine the current state: suspended, failed deploy, crash loop, or sleeping free instance.
+1. **Open Render Dashboard → service `CareOS` (`srv-dcnubg56e07s7394hhhg`) → Events / Logs.** Determine the current state: suspended, failed deploy, crash loop, or sleeping free instance.
    - `Suspended` / billing hold → resume the service.
    - Failed deploy → read the latest deploy log from the top. Startup log lines are: `CareOS API starting…`, `Environment: NAME=set|missing …` (names/status only), `Connecting to MongoDB at host/db (attempt n/3)`, then `CareOS API listening on 0.0.0.0:<port>`.
    - A crash before the listening line names the failing configuration variable, placeholder value, invalid `PORT`, or MongoDB connection error.
@@ -92,10 +94,10 @@ Steps:
 6. **Watch logs** until `CareOS API listening on 0.0.0.0:<port>` appears with no fatal error.
 7. **Verify health:**
    ```bash
-   curl -si -m 30 https://careos-ljoq.onrender.com/api/health
+   curl -si -m 30 https://careos-nmob.onrender.com/api/health
    ```
    Expected: `HTTP/2 200` with body containing `"status":"ok"`, `"checks":{"database":{"status":"up",…},"cloudinary":"configured","video":"configured"}` (integrations show `configured` only if the env vars are set). A `503` means the process is up but MongoDB is unreachable — check Logs for `Could not connect to MongoDB at …`.
-8. **Vercel apps — already current, no action needed unless you change the API URL.** As of the 2026-12-26 release verification, both Vercel production deployments were built from the latest `main` (`7d8b92c`) by the Vercel GitHub integration (GitHub deployment IDs `8848923394` patient, `8848929930` admin; state `success`), and the served JS/CSS/HTML SHA-256 hashes matched the local build of `7d8b92c` exactly. Both bundles reference `https://careos-ljoq.onrender.com` and contain no localhost API fallback. Docs-only commits may create newer deployments with identical app assets. Confirm after any future deploy that the bundle still targets the Render API.
+8. **Vercel apps — already current, no action needed unless you change the API URL.** As of the 2026-12-26 admin-auth release, both Vercel production deployments succeeded from `main` commit `82c955c` via the Vercel GitHub integration, and both apps call `https://careos-nmob.onrender.com` with no localhost fallback. Docs-only commits may create newer deployments with identical app assets. Confirm after any future deploy that the bundle still targets the Render API.
 9. **Re-run the live verification** in §7 (health, headers, CORS, RBAC, patient/doctor/admin workflows, Cloudinary upload, ZEGO two-browser call). Record actual results in `docs/FINAL_PRODUCTION_VERIFICATION.md`.
 
 ---
@@ -169,13 +171,13 @@ Run these only after `/api/health` returns `200`:
 
 ```bash
 # 1. Readiness + headers
-curl -si -m 30 https://careos-ljoq.onrender.com/api/health
-curl -sI -m 30 https://careos-ljoq.onrender.com/api/health | \
+curl -si -m 30 https://careos-nmob.onrender.com/api/health
+curl -sI -m 30 https://careos-nmob.onrender.com/api/health | \
   grep -iE 'content-security|x-frame|x-content|referrer|permissions|strict-transport|x-powered'
 
 # 2. CORS: allowed origin echoes; evil origin is rejected without ACAO
-curl -s -o /dev/null -D - -H 'Origin: https://doctor-and-patient.vercel.app' https://careos-ljoq.onrender.com/api/health | grep -i access-control-allow-origin
-curl -s -o /dev/null -w '%{http_code}\n' -H 'Origin: https://evil.example' https://careos-ljoq.onrender.com/api/health   # expect 403
+curl -s -o /dev/null -D - -H 'Origin: https://doctor-and-patient.vercel.app' https://careos-nmob.onrender.com/api/health | grep -i access-control-allow-origin
+curl -s -o /dev/null -w '%{http_code}\n' -H 'Origin: https://evil.example' https://careos-nmob.onrender.com/api/health   # expect 403
 
 # 3. Frontends
 curl -s -o /dev/null -w '%{http_code}\n' https://doctor-and-patient.vercel.app
@@ -232,7 +234,7 @@ Local tests use `mongodb-memory-server`; ZEGO and Cloudinary are optional for th
 
 ## 9. Rollback
 
-1. **API:** Render → service `careos-ljoq` → Deploys → select the last known-good deploy → **Rollback** (or push a revert commit and redeploy). Rolling back the code does not change env vars.
+1. **API:** Render → service `CareOS` (`srv-dcnubg56e07s7394hhhg`) → Deploys → select the last known-good deploy → **Rollback** (or push a revert commit and redeploy). Rolling back the code does not change env vars.
 2. **Web apps:** Vercel → project → Deployments → last known-good deployment → **Promote to Production** (instant). Because `.env.production` bakes the API URL at build time, promote only builds that point at the current API host.
 3. **Database:** there are no automated migrations; code changes are additive. Avoid deleting collections on rollback.
 4. After a rollback, re-check `/api/health` and the QA smoke flows.

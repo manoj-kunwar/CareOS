@@ -402,3 +402,21 @@ curl -si -m 30 https://careos-ljoq.onrender.com/api/health
 # node_modules/@zegocloud/zego-uikit-prebuilt/zego-uikit-prebuilt.js,
 # sha256 it as UTF-8, base64-encode, and prefix with `'sha256-`.
 ```
+
+
+---
+
+## Update — 2026-12-26: live production re-verification (admin auth release)
+
+The earlier sections above describe a prior failed Render state and are kept as historical record. This update supersedes them.
+
+| Check | Result |
+|---|---|
+| Render API | ✅ Live at `https://careos-nmob.onrender.com` on commit `82c955c`; `GET /api/health` → `200`, `status: ok`, database `up`, Cloudinary `configured`, video `configured` |
+| Database-backed admin auth | ✅ `POST /api/admin/login` → `200` with the seeded admin's credentials, wrong password → `401`, `GET /api/admin/dashboard` → `200`, `GET /api/admin/admins` → `200` with 1 account and no password field |
+| Registration controls | ✅ `GET /api/admin/registration-status` → `registrationOpen: false`; `POST /api/admin/register` → `403` once an admin exists |
+| Env-based dummy auth removed | ✅ `ADMIN_EMAIL` / `ADMIN_PASSWORD` deleted from Render env; service restarted and DB admin login still returned `200` |
+| Admin frontend | ✅ `doctor-and-patient-admin.vercel.app` served the new bundle; browser login reached `/admin-dashboard` (live `/api/admin/dashboard` 200), **Admins** page at `/admins` listed the administrator and create-account form |
+| Patient frontend | ✅ `doctor-and-patient.vercel.app` loaded with `GET /api/doctor/list` against `careos-nmob.onrender.com`; console clean |
+| Automated checks | ✅ Backend `npm test` **117 passing** (35 files); admin lint + **28 tests** + build; patient lint + **37 tests** + build |
+| External integrations | Cloudinary configured; live upload and two-browser ZEGO call still require owner verification with real media/devices |
