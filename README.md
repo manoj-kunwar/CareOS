@@ -23,9 +23,9 @@ The system is split into three decoupled apps sharing one Express REST API:
 |---|---|---|
 | **Web app** (`frontend/`) | Patient & doctor experience — search, booking, appointments, video calls, reviews, messaging | [doctor-and-patient.vercel.app](https://doctor-and-patient.vercel.app) |
 | **Admin & Doctor dashboard** (`admin/`) | Admin portal (doctors, appointments, reviews, messages) and doctor workspace (schedule, profile, calls) | [doctor-and-patient-admin.vercel.app](https://doctor-and-patient-admin.vercel.app) |
-| **REST API** (`backend/`) | JWT auth, RBAC middleware, appointments, video tokens, reviews, uploads | [careos-ljoq.onrender.com](https://careos-ljoq.onrender.com) |
+| **REST API** (`backend/`) | JWT auth, RBAC middleware, appointments, video tokens, reviews, uploads | [careos-nmob.onrender.com](https://careos-nmob.onrender.com) |
 
-> **Production status (2026-12-26):** both Vercel web apps respond, but the Render API (`https://careos-ljoq.onrender.com`) is currently unreachable, so sign-in, booking, uploads and video consultations are unavailable on the live site. The application code is verified locally (unit, integration, responsive and end-to-end tests). See [`docs/CAREOS_DEPLOYMENT_GUIDE.md`](docs/CAREOS_DEPLOYMENT_GUIDE.md) for the owner checklist to restore the service and [`docs/CAREOS_TESTING_REPORT.md`](docs/CAREOS_TESTING_REPORT.md) for the evidence behind each claim.
+> **Production status (2026-12-26):** the Render API (`https://careos-nmob.onrender.com/api/health`) is deployed and healthy (`status: ok`, MongoDB `up`, Cloudinary and ZEGO configured), and both Vercel web apps are deployed against it. The API runs on Render's free tier, so the first request after inactivity can take ~50 seconds to wake.
 
 ---
 
@@ -286,7 +286,7 @@ The service trusts exactly one proxy hop (`trust proxy = 1`) so `req.ip` is the 
 2. **Runtime:** Node.js 20.19 or newer (Render's current Node 22 LTS is fine). `PORT` is provided by Render; do not hardcode it.
 3. **Required environment variables:** `NODE_ENV=production`, `MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`. Optional but needed for full functionality: `CLOUDINARY_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_SECRET_KEY`, `ZEGO_APP_ID`, `ZEGO_SERVER_SECRET`, `CLIENT_URLS` (defaults already allow both Vercel origins and localhost).
 4. Open the service's **Logs** after a deploy: startup logs list every variable as `set`/`missing`, the MongoDB host (credentials removed), each connection attempt, Cloudinary/ZEGO status, the listening port, and a final `CareOS API listening on 0.0.0.0:<port>` line. A crash before that line names the failing configuration variable or the MongoDB connection error.
-5. Verify with `curl -i https://careos-ljoq.onrender.com/api/health` — a healthy service returns `200` with `"status":"ok"` and `"checks":{"database":{"status":"up"}}`.
+5. Verify with `curl -i https://careos-nmob.onrender.com/api/health` — a healthy service returns `200` with `"status":"ok"` and `"checks":{"database":{"status":"up"}}`.
 
 ### Documentation
 
