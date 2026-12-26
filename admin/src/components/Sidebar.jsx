@@ -11,6 +11,7 @@ const adminLinks = [
   { to: "/add-doctor", label: "Add doctor", icon: "plus" },
   { to: "/messages", label: "Messages", icon: "mail" },
   { to: "/reviews", label: "Reviews", icon: "star" },
+  { to: "/admins", label: "Admins", icon: "users" },
 ];
 
 const doctorLinks = [

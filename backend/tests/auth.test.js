@@ -7,6 +7,7 @@ import {
   createDoctor,
   loginAdmin,
   registerUser,
+  seedBootstrapAdmin,
   resetDatabase,
   setup,
   teardown,
@@ -159,6 +160,7 @@ describe("authorization guards", () => {
   });
 
   test("admin login trims and lower-cases the email but still requires the exact password", async () => {
+    await seedBootstrapAdmin();
     const response = await api()
       .post("/api/admin/login")
       .send({ email: `  ${TEST_ENV.ADMIN_EMAIL.toUpperCase()} `, password: TEST_ENV.ADMIN_PASSWORD });
@@ -169,6 +171,126 @@ describe("authorization guards", () => {
       .post("/api/admin/login")
       .send({ email: TEST_ENV.ADMIN_EMAIL, password: `${TEST_ENV.ADMIN_PASSWORD} ` });
     assert.equal(wrongPassword.status, 401);
+  });
+
+  test("the first admin can register once; later public registration is closed", async () => {
+    const statusBefore = await api().get("/api/admin/registration-status");
+    assert.equal(statusBefore.body.registrationOpen, true);
+
+    const payload = {
+      name: "  First Admin  ",
+      email: "FIRST@CareOS.test",
+      password: "FirstAdminPass123",
+    };
+    const created = await api().post("/api/admin/register").send(payload);
+    assert.equal(created.status, 200);
+    assert.equal(created.body.success, true);
+    assert.ok(created.body.token);
+
+    const decoded = jwt.verify(created.body.token, TEST_ENV.JWT_SECRET);
+    assert.equal(decoded.role, "admin");
+    assert.ok(decoded.id);
+
+    const { default: adminModel } = await import("../models/adminModel.js");
+    const stored = await adminModel.findOne({ email: "first@careos.test" });
+    assert.ok(stored);
+    assert.equal(stored.name, "First Admin");
+    assert.notEqual(stored.password, payload.password, "password must be hashed");
+
+    const dashboard = await api().get("/api/admin/dashboard").set("atoken", created.body.token);
+    assert.equal(dashboard.status, 200);
+
+    const statusAfter = await api().get("/api/admin/registration-status");
+    assert.equal(statusAfter.body.registrationOpen, false);
+
+    const second = await api().post("/api/admin/register").send({
+      name: "Second Admin",
+      email: "second@careos.test",
+      password: "SecondAdminPass123",
+    });
+    assert.equal(second.status, 403);
+    assert.match(second.body.message, /registration is closed/i);
+
+    const login = await api()
+      .post("/api/admin/login")
+      .send({ email: "first@careos.test", password: "FirstAdminPass123" });
+    assert.equal(login.status, 200);
+    assert.ok(login.body.token);
+  });
+
+  test("admin registration validates its payload", async () => {
+    const cases = [
+      [{ email: "a@b.com", password: "Password123" }, /name, email and password/i],
+      [{ name: "A", email: "not-an-email", password: "Password123" }, /valid email/i],
+      [{ name: "A", email: "a@b.com", password: "short" }, /at least 8/i],
+      [{ name: "A", email: "a@b.com", password: "a".repeat(73) }, /72/],
+    ];
+    for (const [body, pattern] of cases) {
+      const response = await api().post("/api/admin/register").send(body);
+      assert.equal(response.status, 400);
+      assert.match(response.body.message, pattern);
+    }
+  });
+
+  test("admin auth is database-backed, not an env credential comparison", async () => {
+    // The configured bootstrap env vars must NOT grant a session until seeded.
+    const beforeSeed = await api()
+      .post("/api/admin/login")
+      .send({ email: TEST_ENV.ADMIN_EMAIL, password: TEST_ENV.ADMIN_PASSWORD });
+    assert.equal(beforeSeed.status, 401);
+
+    await seedBootstrapAdmin();
+    const adminToken = await loginAdmin();
+    assert.ok(adminToken);
+
+    // A token signed for an email claim without a real database admin is rejected.
+    const { default: adminModel } = await import("../models/adminModel.js");
+    const forged = jwt.sign(
+      { id: "64b000000000000000000000", role: "admin", email: TEST_ENV.ADMIN_EMAIL },
+      TEST_ENV.JWT_SECRET,
+      { expiresIn: "1h" }
+    );
+    assert.equal((await api().get("/api/admin/dashboard").set("atoken", forged)).status, 401);
+
+    // Deleting the admin invalidates their existing session immediately.
+    await adminModel.deleteMany({});
+    assert.equal((await api().get("/api/admin/dashboard").set("atoken", adminToken)).status, 401);
+  });
+
+  test("signed-in admins can list and create additional admin accounts", async () => {
+    const adminToken = await loginAdmin();
+    const user = await registerUser();
+    const { token: doctorToken } = await createDoctor();
+
+    assert.equal((await api().get("/api/admin/admins")).status, 401);
+    assert.equal((await api().get("/api/admin/admins").set("atoken", user.token)).status, 403);
+    assert.equal((await api().get("/api/admin/admins").set("atoken", doctorToken)).status, 403);
+
+    const list = await api().get("/api/admin/admins").set("atoken", adminToken);
+    assert.equal(list.status, 200);
+    assert.equal(list.body.admins.length, 1);
+    assert.equal(list.body.admins[0].password, undefined);
+
+    const created = await api()
+      .post("/api/admin/admins")
+      .set("atoken", adminToken)
+      .send({ name: "Second Admin", email: "SECOND@careos.test", password: "SecondAdminPass123" });
+    assert.equal(created.status, 200);
+    assert.equal(created.body.admin.email, "second@careos.test");
+    assert.equal(created.body.admin.password, undefined);
+
+    const duplicate = await api()
+      .post("/api/admin/admins")
+      .set("atoken", adminToken)
+      .send({ name: "Duplicate", email: "second@careos.test", password: "SecondAdminPass123" });
+    assert.equal(duplicate.status, 409);
+
+    const login = await api()
+      .post("/api/admin/login")
+      .send({ email: "second@careos.test", password: "SecondAdminPass123" });
+    assert.equal(login.status, 200);
+    const dashboard = await api().get("/api/admin/dashboard").set("atoken", login.body.token);
+    assert.equal(dashboard.status, 200);
   });
 
   test("doctor login is generic about which credential failed", async () => {

@@ -71,6 +71,7 @@ export const createApp = ({ healthCheck = databaseHealth, limiters = createRateL
   app.use("/api/user/register", limiters.register);
   app.use("/api/user/login", limiters.patientLogin);
   app.use("/api/doctor/login", limiters.doctorLogin);
+  app.use("/api/admin/register", limiters.register);
   app.use("/api/admin/login", limiters.adminLogin);
   app.use("/api/contact/send", limiters.contact);
   app.use("/api/reviews/add", limiters.review);

@@ -99,11 +99,31 @@ test("server.js boots, reports readiness from a real MongoDB ping, degrades to 5
   assert.match(state.output, /JWT_SECRET=set/);
   assert.match(state.output, /ADMIN_EMAIL=set/);
   assert.match(state.output, /ADMIN_PASSWORD=set/);
+  assert.match(state.output, /Admin bootstrap: created the first admin account/);
   assert.match(state.output, /Cloudinary is not configured/);
   assert.match(state.output, /ZEGO video is not configured/);
   assert.doesNotMatch(state.output, new RegExp(jwtSecret));
   assert.doesNotMatch(state.output, new RegExp(adminPassword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   assert.doesNotMatch(state.output, /mongodb:\/\/[^@\s]+@/);
+
+  // The seeded admin is stored in MongoDB and can sign in and reach the dashboard.
+  const login = await fetch(`http://127.0.0.1:${port}/api/admin/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "admin@careos.boot.test", password: adminPassword }),
+  });
+  assert.equal(login.status, 200);
+  const { token: adminToken } = await login.json();
+  assert.ok(adminToken);
+  const dashboard = await fetch(`http://127.0.0.1:${port}/api/admin/dashboard`, {
+    headers: { atoken: adminToken },
+  });
+  assert.equal(dashboard.status, 200);
+
+  const status = await fetch(`http://127.0.0.1:${port}/api/admin/registration-status`).then((response) =>
+    response.json()
+  );
+  assert.equal(status.registrationOpen, false, "public registration closes once the first admin exists");
 
   // Healthy: 200 JSON with a live database ping and API hardening headers.
   const up = await health(port);

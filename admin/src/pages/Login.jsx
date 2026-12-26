@@ -1,4 +1,4 @@
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
 import { AdminContext } from "../context/AdminContext";
@@ -12,39 +12,110 @@ const points = [
   { icon: "message-square", title: "Stay responsive", text: "Answer patient messages and moderate reviews." },
 ];
 
+const passwordBytes = (value) => new TextEncoder().encode(value).length;
+
 const Login = () => {
   const [role, setRole] = useState("Admin");
+  const [mode, setMode] = useState("login");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [registrationOpen, setRegistrationOpen] = useState(false);
 
   const { setAToken, backendUrl } = useContext(AdminContext);
   const { setDToken } = useContext(DoctorContext);
 
   const isAdmin = role === "Admin";
+  const isRegister = isAdmin && mode === "register";
+
+  // Public admin registration is only available while no admin account exists.
+  useEffect(() => {
+    let active = true;
+    const loadRegistrationStatus = async () => {
+      try {
+        const { data } = await axios.get(`${backendUrl}/api/admin/registration-status`);
+        if (active && data?.success) setRegistrationOpen(Boolean(data.registrationOpen));
+      } catch {
+        if (active) setRegistrationOpen(false);
+      }
+    };
+    loadRegistrationStatus();
+    return () => {
+      active = false;
+    };
+  }, [backendUrl]);
+
+  const switchRole = (item) => {
+    setRole(item);
+    setMode("login");
+    setName("");
+    setEmail("");
+    setPassword("");
+    setShowPassword(false);
+  };
+
+  const switchMode = (nextMode) => {
+    setMode(nextMode);
+    setName("");
+    setPassword("");
+    setShowPassword(false);
+  };
 
   const onSubmitHandler = async (event) => {
     event.preventDefault();
-    if (!email.trim() || !password) {
+    const cleanEmail = email.trim();
+    const cleanName = name.trim();
+
+    if (isRegister) {
+      if (!cleanName || !cleanEmail || !password) {
+        toast.error("Enter your name, email and password.");
+        return;
+      }
+      if (password.length < 8) {
+        toast.error("Password must be at least 8 characters.");
+        return;
+      }
+      if (passwordBytes(password) > 72) {
+        toast.error("Password must be 72 bytes or fewer.");
+        return;
+      }
+    } else if (!cleanEmail || !password) {
       toast.error("Enter your email and password.");
       return;
     }
 
     setLoading(true);
     try {
-      const endpoint = isAdmin ? "/api/admin/login" : "/api/doctor/login";
-      const { data } = await axios.post(`${backendUrl}${endpoint}`, {
-        email: email.trim(),
-        password,
-      });
+      const endpoint = isRegister
+        ? "/api/admin/register"
+        : isAdmin
+          ? "/api/admin/login"
+          : "/api/doctor/login";
+      const payload = isRegister
+        ? { name: cleanName, email: cleanEmail, password }
+        : { email: cleanEmail, password };
+      const { data } = await axios.post(`${backendUrl}${endpoint}`, payload);
 
       if (data.success) {
-        if (isAdmin) setAToken(data.token);
-        else setDToken(data.token);
-        toast.success(isAdmin ? "Signed in as administrator" : "Signed in as doctor");
+        if (isAdmin) {
+          setAToken(data.token);
+          if (isRegister) setRegistrationOpen(false);
+        } else {
+          setDToken(data.token);
+        }
+        toast.success(
+          isRegister
+            ? "Administrator account created"
+            : isAdmin
+              ? "Signed in as administrator"
+              : "Signed in as doctor"
+        );
       } else {
-        toast.error(data.message || "Sign in failed.");
+        toast.error(
+          data.message || (isRegister ? "Could not create the admin account." : "Sign in failed.")
+        );
       }
     } catch (error) {
       toast.error(error?.response?.data?.message || "Something went wrong. Please try again.");
@@ -61,12 +132,16 @@ const Login = () => {
             <Brand to="/" anchor label="CareOS staff sign in" />
 
             <div className="mt-9">
-              <p className="eyebrow">{isAdmin ? "Admin panel" : "Doctor portal"}</p>
+              <p className="eyebrow">
+                {isRegister ? "Admin setup" : isAdmin ? "Admin panel" : "Doctor portal"}
+              </p>
               <h1 className="mt-4 font-display text-4xl font-medium tracking-tight text-ink sm:text-[2.75rem] sm:leading-[1.08]">
-                Sign in to CareOS
+                {isRegister ? "Create your admin account" : "Sign in to CareOS"}
               </h1>
               <p className="mt-3 text-sm leading-6 text-muted">
-                Access your {isAdmin ? "admin panel" : "doctor portal"} below.
+                {isRegister
+                  ? "No administrator exists yet. Create the first admin account to start managing CareOS."
+                  : `Access your ${isAdmin ? "admin panel" : "doctor portal"} below.`}
               </p>
             </div>
           </header>
@@ -82,11 +157,7 @@ const Login = () => {
                 type="button"
                 role="tab"
                 aria-selected={role === item}
-                onClick={() => {
-                  setRole(item);
-                  setEmail("");
-                  setPassword("");
-                }}
+                onClick={() => switchRole(item)}
                 className={`flex flex-1 items-center justify-center gap-2 rounded-full px-3 py-2 text-sm font-semibold transition-all duration-200 ${
                   role === item ? "bg-primary text-on-primary shadow-sm" : "text-muted hover:text-ink"
                 }`}
@@ -97,7 +168,46 @@ const Login = () => {
             ))}
           </div>
 
-          <form onSubmit={onSubmitHandler} className="mt-6 flex flex-col gap-4">
+          {isAdmin && mode === "login" && registrationOpen && (
+            <div className="card-muted mt-5 flex flex-col items-start gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs leading-5 text-muted">
+                <span className="block font-semibold text-ink">First-time setup</span>
+                No admin account exists yet. Create the first administrator to get started.
+              </p>
+              <button
+                type="button"
+                onClick={() => switchMode("register")}
+                className="btn-secondary btn-sm shrink-0"
+              >
+                Create the first admin account
+              </button>
+            </div>
+          )}
+
+          <form onSubmit={onSubmitHandler} className="mt-6 flex flex-col gap-4" noValidate>
+            {isRegister && (
+              <div>
+                <label htmlFor="staff-name" className="label">Full name</label>
+                <div className="relative">
+                  <Icon
+                    name="user-round"
+                    className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted"
+                  />
+                  <input
+                    id="staff-name"
+                    type="text"
+                    autoComplete="name"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    placeholder="Dr. Asha Rai"
+                    className="input pl-11"
+                    maxLength={80}
+                    required
+                  />
+                </div>
+              </div>
+            )}
+
             <div>
               <label htmlFor="staff-email" className="label">Email</label>
               <div className="relative">
@@ -128,10 +238,10 @@ const Login = () => {
                 <input
                   id="staff-password"
                   type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
+                  autoComplete={isRegister ? "new-password" : "current-password"}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
-                  placeholder="Enter your password"
+                  placeholder={isRegister ? "At least 8 characters" : "Enter your password"}
                   className="input pl-11 pr-12"
                   required
                 />
@@ -147,14 +257,33 @@ const Login = () => {
             </div>
 
             <button type="submit" disabled={loading} className="btn-primary mt-2 w-full py-3">
-              {loading ? "Signing in…" : "Sign in"}
+              {loading
+                ? isRegister
+                  ? "Creating account…"
+                  : "Signing in…"
+                : isRegister
+                  ? "Create admin account"
+                  : "Sign in"}
               {!loading && <Icon name="arrow-right" className="h-4 w-4" />}
             </button>
+
+            {isRegister && (
+              <button
+                type="button"
+                onClick={() => switchMode("login")}
+                className="btn-ghost w-full"
+              >
+                <Icon name="arrow-left" className="h-4 w-4" />
+                Back to sign in
+              </button>
+            )}
           </form>
 
           <p className="mt-8 flex items-start gap-2 text-xs leading-5 text-muted">
             <Icon name="shield-check" className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-            This panel is for authorised staff only. Patient accounts sign in on the main CareOS site.
+            {isRegister
+              ? "Only the first admin can be created here. Once you are signed in, add more administrators from the Admins page."
+              : "This panel is for authorised staff only. Patient accounts sign in on the main CareOS site."}
           </p>
         </div>
       </section>

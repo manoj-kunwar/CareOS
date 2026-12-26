@@ -22,7 +22,7 @@ router.post("/send", async (req, res) => {
     if (!validator.isEmail(email)) return fail(res, "Enter a valid email address");
 
     // Thread messages under the sender only when they present a valid session.
-    const identity = identify(req);
+    const identity = await identify(req);
     const userId = identity?.role === "user" ? identity.id : null;
     const doctorId = identity?.role === "doctor" ? identity.id : null;
     const senderType = identity?.role === "user" ? "user" : identity?.role === "doctor" ? "doctor" : "guest";
@@ -68,7 +68,7 @@ router.get("/doctor/:doctorId", authDoctor, async (req, res) => {
 
 /** Load a message and confirm the caller may change it. */
 const loadOwnedMessage = async (req, res) => {
-  const identity = identify(req);
+  const identity = await identify(req);
   if (!identity) {
     unauthorized(res);
     return null;
@@ -94,7 +94,7 @@ router.put("/update/:id", async (req, res) => {
     if (!message) return undefined;
 
     // Admins reply to a message; authors edit its subject/body.
-    if (identify(req)?.role === "admin" && req.body.reply !== undefined) {
+    if ((await identify(req))?.role === "admin" && req.body.reply !== undefined) {
       const reply = clean(req.body.reply, 4000);
       if (!reply) return fail(res, "Reply text is required");
       message.reply = reply;

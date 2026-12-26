@@ -54,12 +54,12 @@
 
 | Control | Implementation |
 |---|---|
-| Password storage | `bcrypt` cost 10. Hashes removed from every response with `select("-password")` / `publicUser` (deletes `password`). |
-| Password policy | Minimum 8 characters; maximum 72 UTF-8 bytes on patient registration and admin add-doctor. Doctor accounts are created only by an authenticated admin. |
+| Password storage | `bcrypt` cost 10 for patients, doctors and admins. Hashes removed from every response with `select("-password")` / `publicUser` / `publicAdmin` (deletes `password`). |
+| Password policy | Minimum 8 characters; maximum 72 UTF-8 bytes on patient registration, admin registration/creation and admin add-doctor. Admin and doctor accounts are created only during first-run admin setup or by an authenticated admin (public admin registration closes after the first account). |
 | Patient token | JWT `{ id, role: "user" }`, 7 days, signed with `JWT_SECRET`, sent in `token` header (or `Authorization: Bearer`). Legacy tokens without a role claim are treated as patient tokens. |
 | Doctor token | JWT `{ id, role: "doctor" }`, 1 day, sent in `dtoken`. Guard requires `role === "doctor"`. |
-| Admin token | JWT `{ email, role: "admin" }`, 24 hours, sent in `atoken`. Guard requires `role === "admin"` **and** `email === ADMIN_EMAIL` at request time. Wrong-role valid token → 403; missing/invalid/expired → 401. |
-| No server sessions | Session invalidation is by token expiry or rotating `JWT_SECRET` / changing `ADMIN_PASSWORD` / `ADMIN_EMAIL`. There is no logout denylist or refresh-token rotation. |
+| Admin token | JWT `{ id, email, role: "admin" }`, 24 hours, sent in `atoken`. Guard requires `role === "admin"`, then reloads the admin by `id` from the `admins` collection and checks the email claim matches. Deleted accounts are rejected immediately. Wrong-role valid token → 403; missing/invalid/expired → 401. |
+| No server sessions | Session invalidation is by token expiry, deleting the admin account, or rotating `JWT_SECRET`. There is no logout denylist or refresh-token rotation. |
 | Token storage (browser) | `localStorage` (`token`, `dToken`, `aToken`). Readable by JavaScript by design; mitigated by React escaping, no `dangerouslySetInnerHTML`, strict CSP on both Vercel apps, and short admin/doctor TTLs. A stored-XSS bug would allow token theft — see residual risks. |
 
 **Observed (local runtime, E2E stage G):**
@@ -170,6 +170,7 @@ Observed locally on `GET /api/health` (E2E stage G) and asserted in `security.te
 | `POST /api/user/register` | 10 | 1 hour | `RATE_LIMIT_REGISTER_MAX`, `RATE_LIMIT_REGISTER_WINDOW_MS` |
 | `POST /api/user/login` | 20 | 15 min | `RATE_LIMIT_PATIENT_LOGIN_MAX`, `…_WINDOW_MS` |
 | `POST /api/doctor/login` | 20 | 15 min | `RATE_LIMIT_DOCTOR_LOGIN_MAX`, `…_WINDOW_MS` |
+| `POST /api/admin/register` | 10 | 1 hour | `RATE_LIMIT_REGISTER_MAX`, `…_WINDOW_MS` |
 | `POST /api/admin/login` | 10 | 15 min | `RATE_LIMIT_ADMIN_LOGIN_MAX`, `…_WINDOW_MS` |
 | `POST /api/contact/send` | 5 | 15 min | `RATE_LIMIT_CONTACT_MAX`, `…_WINDOW_MS` |
 | `POST /api/reviews/add` | 10 | 1 hour | `RATE_LIMIT_REVIEW_MAX`, `…_WINDOW_MS` |
@@ -196,7 +197,7 @@ Observed locally on `GET /api/health` (E2E stage G) and asserted in `security.te
 
 - **No `.env` files are tracked.** `.gitignore` excludes `.env`, `.env.*` (except `.env.example` and the public `.env.production` build defaults), `uploads/`, `dist/`, `node_modules/`, logs.
 - `.env.production` in both web apps contains only the public API URL (`https://careos-ljoq.onrender.com`); no secrets.
-- **Startup validation (`backend/config/env.js`):** fails fast on missing `MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`; rejects placeholder values (`replace-with…`, `your-…`, `<…>`), malformed `MONGODB_URI` schemes and invalid `PORT`; warns on short `JWT_SECRET`, odd `ADMIN_EMAIL`, partial Cloudinary/ZEGO configuration. Logs variable names as `set`/`missing` — never values.
+- **Startup validation (`backend/config/env.js`):** fails fast on missing `MONGODB_URI`, `JWT_SECRET`; `ADMIN_EMAIL` / `ADMIN_PASSWORD` are optional first-run bootstrap values that seed the first DB admin once (never used for login comparisons); rejects placeholder values (`replace-with…`, `your-…`, `<…>`), malformed `MONGODB_URI` schemes and invalid `PORT`; warns on short `JWT_SECRET`, odd `ADMIN_EMAIL`, partial Cloudinary/ZEGO configuration. Logs variable names as `set`/`missing` — never values.
 - **Log redaction (`backend/utils/redact.js`):** known secret values, Mongo credentials inside URIs and URL userinfo are redacted from logs and error messages; boot tests assert no secret appears in child-process output.
 - **Dependency audit (`npm audit --omit=dev`):** backend **0**, frontend **0** (was 5), admin **0** (was 6). The web-app fixes were lockfile-only via `npm audit fix` without `--force`; `package.json` manifests are unchanged.
 - **Docker / CI:** none configured in the repository; no CI pipeline enforces these checks automatically (see recommendations).
@@ -236,7 +237,7 @@ Observed locally on `GET /api/health` (E2E stage G) and asserted in `security.te
 1. **Restore and verify the Render service** first (see `CAREOS_DEPLOYMENT_GUIDE.md`). Until `/api/health` returns 200 with `database.status: "up"`, nothing above can be confirmed in production.
 2. **Re-run live security probes once healthy:** headers on `/api/health`, disallowed-origin CORS → 403, patient token on `/api/admin/*` → 401/403, and the login rate limit → 429 with `Retry-After` (or temporarily lower `RATE_LIMIT_PATIENT_LOGIN_MAX`).
 3. **Token storage:** both web apps keep JWTs in `localStorage`. Moving to `HttpOnly` cookies with `SameSite` would reduce XSS token-theft impact but requires CSRF handling and is a design change beyond this round.
-4. **Session revocation:** no logout denylist; rotating `JWT_SECRET` invalidates all sessions. Admin sessions can be invalidated by changing `ADMIN_EMAIL` / `JWT_SECRET`.
+4. **Session revocation:** no logout denylist; rotating `JWT_SECRET` invalidates all sessions. Deleting an admin account invalidates that admin's tokens on the next request.
 5. **Account lockout:** only IP-based rate limits exist; distributed credential stuffing from many IPs is not mitigated.
 6. **Rate-limit store:** in-memory only — move to a shared store before running more than one API instance.
 7. **Uploads:** MIME type is taken from `file.mimetype` (client-declared), though content is generally validated/re-encoded by Cloudinary on delivery; consider magic-byte sniffing server-side if stronger guarantees are needed.

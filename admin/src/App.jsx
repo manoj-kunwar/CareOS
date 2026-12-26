@@ -15,6 +15,7 @@ const DoctorsList = lazy(() => import("./pages/Admin/DoctorsList"));
 const AddDoctor = lazy(() => import("./pages/Admin/AddDoctor"));
 const Messages = lazy(() => import("./pages/Admin/Messages"));
 const Reviews = lazy(() => import("./pages/Admin/Reviews"));
+const Admins = lazy(() => import("./pages/Admin/Admins"));
 const DoctorDashboard = lazy(() => import("./pages/Doctor/DoctorDashboard"));
 const DoctorAppointments = lazy(() => import("./pages/Doctor/DoctorAppointments"));
 const DoctorProfile = lazy(() => import("./pages/Doctor/DoctorProfile"));
@@ -56,6 +57,7 @@ const App = () => {
             <Route path="/doctor-list" element={<DoctorsList />} />
             <Route path="/messages" element={<Messages />} />
             <Route path="/reviews" element={<Reviews />} />
+            <Route path="/admins" element={<Admins />} />
             <Route path="*" element={<Navigate to="/admin-dashboard" replace />} />
           </Routes>
         </Shell>

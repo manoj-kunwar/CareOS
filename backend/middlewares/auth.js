@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import adminModel from "../models/adminModel.js";
 import { unauthorized, forbidden } from "../utils/http.js";
 
 const secret = () => {
@@ -46,17 +47,30 @@ export const authDoctor = (req, res, next) => {
   }
 };
 
+/** Load the database admin referenced by a token, rejecting deleted accounts. */
+const activeAdminFromToken = async (token) => {
+  const decoded = verifyToken(token);
+  if (decoded.role !== "admin" || !decoded.id) return null;
+  const admin = await adminModel.findById(decoded.id).select("_id name email").lean();
+  if (!admin) return null;
+  // Tokens carry the email as a secondary claim; a mismatch invalidates the session.
+  if (decoded.email && String(decoded.email).toLowerCase() !== admin.email) return null;
+  return admin;
+};
+
 /** Admin guard. */
-export const authAdmin = (req, res, next) => {
+export const authAdmin = async (req, res, next) => {
   try {
     const { atoken } = req.headers;
     if (!atoken) return unauthorized(res);
     const decoded = verifyToken(atoken);
-    if (decoded.role === "admin" && decoded.email && decoded.email === process.env.ADMIN_EMAIL) {
-      req.adminEmail = decoded.email;
-      return next();
-    }
-    return forbidden(res);
+    if (decoded.role !== "admin" || !decoded.id) return forbidden(res);
+    const admin = await activeAdminFromToken(atoken);
+    if (!admin) return unauthorized(res, "Admin account no longer exists. Sign in again.");
+    req.adminId = String(admin._id);
+    req.adminEmail = admin.email;
+    req.adminName = admin.name;
+    return next();
   } catch {
     return unauthorized(res);
   }
@@ -68,10 +82,10 @@ export const authAdmin = (req, res, next) => {
  * session header is present. Handy for endpoints that are public but behave
  * differently for signed-in callers.
  */
-export const identify = (req) => {
+export const identify = async (req) => {
   const { token: userToken, dtoken, atoken } = req.headers;
   const token = userToken || bearer(req);
-  // Each header is verified independently: an expired or malformed patient
+  // Each header is verified independently; an expired or malformed patient
   // token must not stop a valid doctor/admin token from being recognised.
   if (token) {
     try {
@@ -95,10 +109,8 @@ export const identify = (req) => {
   }
   if (atoken) {
     try {
-      const decoded = verifyToken(atoken);
-      if (decoded.role === "admin" && decoded.email === process.env.ADMIN_EMAIL) {
-        return { role: "admin", email: decoded.email };
-      }
+      const admin = await activeAdminFromToken(atoken);
+      if (admin) return { role: "admin", id: String(admin._id), email: admin.email };
     } catch {
       /* no valid session */
     }
@@ -107,12 +119,19 @@ export const identify = (req) => {
 };
 
 /** Accepts any valid session and exposes it on req.identity. */
-export const authAny = (req, res, next) => {
-  const identity = identify(req);
-  if (!identity) return unauthorized(res);
-  req.identity = identity;
-  if (identity.role === "user") req.userId = identity.id;
-  if (identity.role === "doctor") req.docId = identity.id;
-  if (identity.role === "admin") req.adminEmail = identity.email;
-  return next();
+export const authAny = async (req, res, next) => {
+  try {
+    const identity = await identify(req);
+    if (!identity) return unauthorized(res);
+    req.identity = identity;
+    if (identity.role === "user") req.userId = identity.id;
+    if (identity.role === "doctor") req.docId = identity.id;
+    if (identity.role === "admin") {
+      req.adminId = identity.id;
+      req.adminEmail = identity.email;
+    }
+    return next();
+  } catch {
+    return unauthorized(res);
+  }
 };

@@ -3,7 +3,9 @@
  * names only, never values) and a non-secret summary used for logs and health.
  */
 
-export const REQUIRED_VARS = ["MONGODB_URI", "JWT_SECRET", "ADMIN_EMAIL", "ADMIN_PASSWORD"];
+export const REQUIRED_VARS = ["MONGODB_URI", "JWT_SECRET"];
+// Optional: only used once to seed the first database-backed admin account.
+export const ADMIN_BOOTSTRAP_VARS = ["ADMIN_EMAIL", "ADMIN_PASSWORD"];
 export const CLOUDINARY_VARS = ["CLOUDINARY_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_SECRET_KEY"];
 export const VIDEO_VARS = ["ZEGO_APP_ID", "ZEGO_SERVER_SECRET"];
 
@@ -25,7 +27,7 @@ export const validateEnv = (env = process.env) => {
     }
   }
 
-  for (const name of [...REQUIRED_VARS, ...CLOUDINARY_VARS, ...VIDEO_VARS]) {
+  for (const name of [...REQUIRED_VARS, ...ADMIN_BOOTSTRAP_VARS, ...CLOUDINARY_VARS, ...VIDEO_VARS]) {
     const value = read(env, name);
     if (value && looksLikePlaceholder(value)) {
       errors.push(`${name} still contains a placeholder value`);
@@ -48,8 +50,18 @@ export const validateEnv = (env = process.env) => {
   }
 
   const adminEmail = read(env, "ADMIN_EMAIL");
+  const adminPassword = read(env, "ADMIN_PASSWORD");
   if (adminEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail)) {
     warnings.push("ADMIN_EMAIL does not look like an email address");
+  }
+  if (adminEmail && !adminPassword) {
+    warnings.push("ADMIN_EMAIL is set without ADMIN_PASSWORD — the first admin will not be seeded");
+  }
+  if (!adminEmail && adminPassword) {
+    warnings.push("ADMIN_PASSWORD is set without ADMIN_EMAIL — the first admin will not be seeded");
+  }
+  if (adminPassword && Buffer.byteLength(adminPassword, "utf8") > 72) {
+    errors.push("ADMIN_PASSWORD must be 72 bytes or fewer");
   }
 
   const cloudinarySet = CLOUDINARY_VARS.filter((name) => read(env, name) && !looksLikePlaceholder(read(env, name)));
@@ -90,7 +102,14 @@ export const validateEnv = (env = process.env) => {
 
 /** Names of every known variable with set/missing status — safe to log. */
 export const envStatus = (env = process.env) =>
-  [...REQUIRED_VARS, ...CLOUDINARY_VARS, ...VIDEO_VARS, "PORT", "CLIENT_URLS"].map((name) => ({
+  [
+    ...REQUIRED_VARS,
+    ...ADMIN_BOOTSTRAP_VARS,
+    ...CLOUDINARY_VARS,
+    ...VIDEO_VARS,
+    "PORT",
+    "CLIENT_URLS",
+  ].map((name) => ({
     name,
     status: read(env, name) ? "set" : "missing",
   }));

@@ -35,8 +35,8 @@ Both web apps commit a public `.env.production` that points `VITE_BACKEND_URL` a
 | `PORT` | No | supplied by Render | Validated 1–65535; defaults to 4000 locally. Never hard-code in Render. |
 | `MONGODB_URI` | **Yes** | `mongodb+srv://user:pass@cluster/careos` | Must start with `mongodb://` or `mongodb+srv://`. URL-encode special characters in the password (`@ : / ? # [ ] %`). |
 | `JWT_SECRET` | **Yes** | ≥ 32 random characters | Startup warns if shorter than 32. Rotating it invalidates all sessions. |
-| `ADMIN_EMAIL` | **Yes** | `admin@yourdomain.com` | Admin login identity; admin tokens carry this email and are checked against it on every request. |
-| `ADMIN_PASSWORD` | **Yes** | strong password | Used for admin login; never sent to clients. Changing it invalidates nothing until tokens expire (≤ 24 h) unless `JWT_SECRET` is also rotated. |
+| `ADMIN_EMAIL` | No (first-run bootstrap) | `admin@yourdomain.com` | Optional: seeds the first MongoDB admin account once at boot when the `admins` collection is empty. After that it is not used for login. |
+| `ADMIN_PASSWORD` | No (first-run bootstrap) | strong password | Optional: hashed with bcrypt and stored once when seeding the first admin. Never sent to clients. Leave both unset to create the first admin from the login page; signed-in admins add more accounts from **Admins**. |
 | `CLIENT_URLS` | No | `https://doctor-and-patient.vercel.app,https://doctor-and-patient-admin.vercel.app` | Comma-separated CORS allow-list extension. Both Vercel origins and localhost are already default-allowed; add only custom domains here. |
 | `CLOUDINARY_NAME` | For uploads | your cloud name | All three Cloudinary vars needed together. |
 | `CLOUDINARY_API_KEY` | For uploads | — | |
@@ -86,7 +86,7 @@ Steps:
    - Failed deploy → read the latest deploy log from the top. Startup log lines are: `CareOS API starting…`, `Environment: NAME=set|missing …` (names/status only), `Connecting to MongoDB at host/db (attempt n/3)`, then `CareOS API listening on 0.0.0.0:<port>`.
    - A crash before the listening line names the failing configuration variable, placeholder value, invalid `PORT`, or MongoDB connection error.
 2. **Settings:** confirm the table above (Root Directory `backend`, build `npm ci`, start `npm start`, health check `/api/health`). Confirm `PORT` is not hard-coded.
-3. **Environment:** confirm `MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` are set to real non-placeholder values; add `CLOUDINARY_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_SECRET_KEY`, `ZEGO_APP_ID`, `ZEGO_SERVER_SECRET` for full functionality. `CLIENT_URLS` can be left unset unless custom domains are used.
+3. **Environment:** confirm `MONGODB_URI` and `JWT_SECRET` are set to real non-placeholder values; `ADMIN_EMAIL` / `ADMIN_PASSWORD` are optional first-run bootstrap values only (seed the first DB admin once, then admin login is checked against MongoDB); add `CLOUDINARY_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_SECRET_KEY`, `ZEGO_APP_ID`, `ZEGO_SERVER_SECRET` for full functionality. `CLIENT_URLS` can be left unset unless custom domains are used.
 4. **MongoDB Atlas:** Database Access user exists and password is URL-encoded in `MONGODB_URI`; Network Access allows Render's egress (Render's outbound IPs are not fixed unless static outbound IPs are enabled — many setups allow `0.0.0.0/0`, which is an owner security decision). Confirm the cluster is not paused.
 5. **Trigger a fresh deploy:** Manual Deploy → **Clear build cache & deploy** (do not rely on an old failed build).
 6. **Watch logs** until `CareOS API listening on 0.0.0.0:<port>` appears with no fatal error.
@@ -149,6 +149,7 @@ Notes:
 | `POST /api/user/register` | 10 | 1 hour | `RATE_LIMIT_REGISTER_MAX`, `RATE_LIMIT_REGISTER_WINDOW_MS` |
 | `POST /api/user/login` | 20 | 15 min | `RATE_LIMIT_PATIENT_LOGIN_MAX`, `RATE_LIMIT_PATIENT_LOGIN_WINDOW_MS` |
 | `POST /api/doctor/login` | 20 | 15 min | `RATE_LIMIT_DOCTOR_LOGIN_MAX`, `RATE_LIMIT_DOCTOR_LOGIN_WINDOW_MS` |
+| `POST /api/admin/register` | 10 | 1 hour | `RATE_LIMIT_REGISTER_MAX`, `RATE_LIMIT_REGISTER_WINDOW_MS` |
 | `POST /api/admin/login` | 10 | 15 min | `RATE_LIMIT_ADMIN_LOGIN_MAX`, `RATE_LIMIT_ADMIN_LOGIN_WINDOW_MS` |
 | `POST /api/contact/send` | 5 | 15 min | `RATE_LIMIT_CONTACT_MAX`, `RATE_LIMIT_CONTACT_WINDOW_MS` |
 | `POST /api/reviews/add` | 10 | 1 hour | `RATE_LIMIT_REVIEW_MAX`, `RATE_LIMIT_REVIEW_WINDOW_MS` |
@@ -200,7 +201,7 @@ Record the real outcomes (pass/fail + timestamp) in `docs/FINAL_PRODUCTION_VERIF
 # API
 cd backend
 npm ci
-cp .env.example .env        # fill MONGODB_URI, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD; optional Cloudinary/ZEGO
+cp .env.example .env        # fill MONGODB_URI, JWT_SECRET; optional first-run ADMIN_EMAIL/ADMIN_PASSWORD, Cloudinary/ZEGO
 npm run dev                 # http://localhost:4000  (or: npm start)
 
 # Patient app
@@ -256,8 +257,8 @@ Local tests use `mongodb-memory-server`; ZEGO and Cloudinary are optional for th
 | Video room shows "Equipment authorization" / camera denied | Browser/device permission or no camera | Allow camera/microphone in the browser; test in a real headed browser (headless has no devices). |
 | Video works but console shows CSP violation | SDK changed inline script or new host | Recompute the inline-script SHA-256 hash in both `vercel.json` files / allow the new ZEGO host, redeploy. |
 | `429 Too Many Requests` for normal testers | Rate limits hit from shared IP | Wait for `Retry-After` or temporarily raise the specific `RATE_LIMIT_*_MAX` on a staging service; do not disable limits in production permanently. |
-| Admin login fails after env change | `ADMIN_EMAIL` / `ADMIN_PASSWORD` changed, existing tokens carry old email | Sign in again with new credentials; admin tokens live ≤ 24 h. |
-| Old admin tokens stop working | `ADMIN_EMAIL` or `JWT_SECRET` rotated | Expected: all sessions are invalidated. |
+| Admin login fails after env change | Admin password is stored in MongoDB (bcrypt), not read from env at login | Sign in with the password set when the account was created; if no admin existed at deploy time, the bootstrap `ADMIN_EMAIL`/`ADMIN_PASSWORD` seeded it once. |
+| Old admin tokens stop working | Admin account deleted or `JWT_SECRET` rotated | Expected: tokens are re-checked against the `admins` collection and all sessions are invalidated. |
 
 ---
 

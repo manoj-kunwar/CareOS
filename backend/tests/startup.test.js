@@ -29,9 +29,14 @@ describe("environment validation", () => {
 
   test("reports missing required variables by name and never prints values", () => {
     const result = validateEnv({});
-    for (const name of ["MONGODB_URI", "JWT_SECRET", "ADMIN_EMAIL", "ADMIN_PASSWORD"]) {
+    for (const name of ["MONGODB_URI", "JWT_SECRET"]) {
       assert.ok(result.errors.some((message) => message.includes(name)), `${name} should be reported`);
     }
+    assert.equal(
+      result.errors.some((message) => message.includes("ADMIN_")),
+      false,
+      "admin bootstrap vars are optional now that admin auth is database-backed"
+    );
     assert.equal(JSON.stringify(result).includes("super-secret-pass"), false);
   });
 
@@ -63,6 +68,16 @@ describe("environment validation", () => {
     assert.ok(result.warnings.some((m) => /ZEGO video is not configured/.test(m)));
     assert.equal(result.config.cloudinary, "not_configured");
     assert.equal(result.config.video, "not_configured");
+  });
+
+  test("warns when only one admin bootstrap variable is set, without blocking startup", () => {
+    const emailOnly = validateEnv({ ...validEnv, ADMIN_PASSWORD: "" });
+    assert.deepEqual(emailOnly.errors, []);
+    assert.ok(emailOnly.warnings.some((m) => /ADMIN_EMAIL is set without ADMIN_PASSWORD/.test(m)));
+
+    const passwordOnly = validateEnv({ ...validEnv, ADMIN_EMAIL: "" });
+    assert.deepEqual(passwordOnly.errors, []);
+    assert.ok(passwordOnly.warnings.some((m) => /ADMIN_PASSWORD is set without ADMIN_EMAIL/.test(m)));
   });
 
   test("flags partially configured optional integrations", () => {

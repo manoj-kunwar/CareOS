@@ -50,6 +50,7 @@ The system is split into three decoupled apps sharing one Express REST API:
 - View consultation call history
 
 ### 🛡️ Admins
+- Database-backed admin accounts with hashed passwords: sign in, create the first admin during setup, and add more admins from the **Admins** page
 - Add doctors and toggle their availability
 - View all appointments across the platform and cancel if needed
 - Moderate reviews (approve / hide / delete)
@@ -122,7 +123,7 @@ CareOS/
 │       └── test/            # Vitest + Testing Library suites
 ├── admin/                   # Admin & doctor dashboard (React + Vite + Tailwind)
 │   └── src/
-│       ├── pages/Admin/     # Dashboard, AddDoctor, DoctorsList, AllAppointments, Messages, Reviews
+│       ├── pages/Admin/     # Dashboard, AddDoctor, DoctorsList, AllAppointments, Messages, Reviews, Admins
 │       ├── pages/Doctor/    # DoctorDashboard, DoctorAppointments, DoctorProfile
 │       └── test/            # Vitest + Testing Library suites
 └── backend/                 # Express + MongoDB REST API
@@ -142,7 +143,7 @@ CareOS/
 | `/api/health` | `GET` readiness probe (200 only when MongoDB answers; 503 JSON otherwise) |
 | `/api/user` | `register`, `login`, `get-profile`, `update-profile`, `book-appointment`, `appointments`, `cancel-appointment` |
 | `/api/doctor` | `list`, `:id/slots`, `login`, `appointments`, `complete-appointment`, `cancel-appointment`, `dashboard`, `profile`, `update-profile`, `upload-image` |
-| `/api/admin` | `add-doctor`, `login`, `all-doctors`, `change-availability`, `appointments`, `cancel-appointment`, `complete-appointment`, `dashboard` |
+| `/api/admin` | `registration-status`, `register`, `login`, `admins` (GET/POST), `add-doctor`, `all-doctors`, `change-availability`, `appointments`, `cancel-appointment`, `complete-appointment`, `dashboard` |
 | `/api/video` | `token/user`, `token/doctor`, `log`, `history/:appointmentId` |
 | `/api/reviews` | `add`, `:doctorId`, `:id`, `admin/all`, `admin/toggle`, `admin/:id` |
 | `/api/contact` | `send`, `list`, `user/:userId`, `doctor/:doctorId`, `update/:id`, `delete/:id` |
@@ -180,8 +181,12 @@ CLOUDINARY_API_KEY=your_cloudinary_api_key
 CLOUDINARY_SECRET_KEY=your_cloudinary_api_secret
 
 JWT_SECRET=replace-with-a-long-random-secret
-ADMIN_EMAIL=admin@careos.local
-ADMIN_PASSWORD=replace-with-a-strong-password
+
+# Optional first-run bootstrap: seeds the first admin account in MongoDB once
+# when no admin exists yet. Admin login itself is always checked against MongoDB.
+# ADMIN_EMAIL=admin@careos.local
+# ADMIN_PASSWORD=replace-with-a-strong-password
+# ADMIN_NAME=Administrator
 
 ZEGO_APP_ID=your_zegocloud_app_id
 ZEGO_SERVER_SECRET=your-32-character-server-secret
@@ -192,12 +197,14 @@ ZEGO_SERVER_SECRET=your-32-character-server-secret
 | `CLIENT_URLS` | Yes in production | Comma-separated allowed origins (patient site + admin panel). |
 | `MONGODB_URI` | Yes | Atlas or local MongoDB connection string. |
 | `JWT_SECRET` | Yes | Long random string used to sign role-scoped tokens. |
-| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Yes | Credentials for the admin panel. |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | No (first-run bootstrap) | Optional one-time seed for the first admin account when the `admins` collection is empty. Passwords are hashed with bcrypt; login is always checked against MongoDB. Leave unset to create the first admin from the login page instead. |
 | `CLOUDINARY_*` | For uploads | Doctor/patient photos are stored in Cloudinary. |
 | `ZEGO_APP_ID` / `ZEGO_SERVER_SECRET` | For video calls | `ZEGO_SERVER_SECRET` is exactly 32 characters and stays server-side; room tokens are signed with ZEGO Token04. |
 | `RATE_LIMIT_*` | No | Optional overrides for the per-endpoint rate limits (see [Security](#-security--operations)). |
 
 Environment variables are validated at startup. Missing required variables, placeholder values, a malformed `MONGODB_URI` or an invalid `PORT` abort the boot with a clear log line naming the variable (values and secrets are never printed). MongoDB connection attempts, Cloudinary configuration and optional video configuration are logged with timestamps so Render deploy logs show exactly where startup stopped. `GET /api/health` returns `503` JSON when MongoDB is unreachable and only reports `200 ok` when a database ping succeeds.
+
+**Admin accounts:** admin login is database-backed (`admins` collection, bcrypt-hashed passwords). If `ADMIN_EMAIL`/`ADMIN_PASSWORD` are set and no admin exists yet, the server hashes and stores that account at boot (logged without secrets); after that the env vars are never used for login. Without them, the login page offers **Create the first admin account** while the collection is empty. Once any admin exists, public registration closes and signed-in admins can add more accounts from **Admins** (`GET/POST /api/admin/admins`).
 
 Start the API:
 ```bash
@@ -245,7 +252,7 @@ npm run dev
 
 ## ⚙️ Engineering Highlights
 
-- **Role-based access control without server-side sessions** — every request carries a signed JWT; composable middleware (`authUser`, `authDoctor`, `authAdmin`) verifies the token and role before any controller runs. Admin tokens are validated against the configured admin identity.
+- **Role-based access control without server-side sessions** — every request carries a signed JWT; composable middleware (`authUser`, `authDoctor`, `authAdmin`) verifies the token and role before any controller runs. Admin tokens carry the admin's database id and are re-checked against the `admins` collection on every request, so deleting an admin invalidates their sessions immediately.
 - **Defence in depth** — Helmet security headers on the API, security headers + strict CSP on both Vercel apps, an explicit CORS allowlist, and IP-based rate limits on registration, logins, contact and review submissions.
 - **Server-signed video tokens** — ZEGO Token04 credentials are signed on the server with `ZEGO_SERVER_SECRET`; the browser only ever receives the short-lived room token.
 - **Atomic, format-safe slot booking** — slot times are canonicalised (`H:MM AM/PM`) and matched with a case/spacing-insensitive regex, so legacy spellings of the same clock time cannot be double-booked. Bookings use an atomic guarded update (conflict → `409`) and cancellations release slots with an atomic `$pull` + empty-day cleanup, preventing lost updates under concurrency.
@@ -267,6 +274,7 @@ IP-based limits are applied per endpoint (not one shared bucket), so hitting one
 | `POST /api/user/register` | 10 | 1 hour | `RATE_LIMIT_REGISTER_MAX`, `RATE_LIMIT_REGISTER_WINDOW_MS` |
 | `POST /api/user/login` | 20 | 15 minutes | `RATE_LIMIT_PATIENT_LOGIN_MAX`, `RATE_LIMIT_PATIENT_LOGIN_WINDOW_MS` |
 | `POST /api/doctor/login` | 20 | 15 minutes | `RATE_LIMIT_DOCTOR_LOGIN_MAX`, `RATE_LIMIT_DOCTOR_LOGIN_WINDOW_MS` |
+| `POST /api/admin/register` | 10 | 1 hour | `RATE_LIMIT_REGISTER_MAX`, `RATE_LIMIT_REGISTER_WINDOW_MS` |
 | `POST /api/admin/login` | 10 | 15 minutes | `RATE_LIMIT_ADMIN_LOGIN_MAX`, `RATE_LIMIT_ADMIN_LOGIN_WINDOW_MS` |
 | `POST /api/contact/send` | 5 | 15 minutes | `RATE_LIMIT_CONTACT_MAX`, `RATE_LIMIT_CONTACT_WINDOW_MS` |
 | `POST /api/reviews/add` | 10 | 1 hour | `RATE_LIMIT_REVIEW_MAX`, `RATE_LIMIT_REVIEW_WINDOW_MS` |
@@ -284,7 +292,7 @@ The service trusts exactly one proxy hop (`trust proxy = 1`) so `req.ip` is the 
 
 1. **Root Directory:** `backend` · **Build Command:** `npm ci` (or `npm install`) · **Start Command:** `npm start` · **Health Check Path:** `/api/health`.
 2. **Runtime:** Node.js 20.19 or newer (Render's current Node 22 LTS is fine). `PORT` is provided by Render; do not hardcode it.
-3. **Required environment variables:** `NODE_ENV=production`, `MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`. Optional but needed for full functionality: `CLOUDINARY_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_SECRET_KEY`, `ZEGO_APP_ID`, `ZEGO_SERVER_SECRET`, `CLIENT_URLS` (defaults already allow both Vercel origins and localhost).
+3. **Required environment variables:** `NODE_ENV=production`, `MONGODB_URI`, `JWT_SECRET`. Optional first-run bootstrap: `ADMIN_EMAIL`, `ADMIN_PASSWORD` (seeds the first DB admin once, then unused for login) and `ADMIN_NAME`. Optional but needed for full functionality: `CLOUDINARY_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_SECRET_KEY`, `ZEGO_APP_ID`, `ZEGO_SERVER_SECRET`, `CLIENT_URLS` (defaults already allow both Vercel origins and localhost).
 4. Open the service's **Logs** after a deploy: startup logs list every variable as `set`/`missing`, the MongoDB host (credentials removed), each connection attempt, Cloudinary/ZEGO status, the listening port, and a final `CareOS API listening on 0.0.0.0:<port>` line. A crash before that line names the failing configuration variable or the MongoDB connection error.
 5. Verify with `curl -i https://careos-nmob.onrender.com/api/health` — a healthy service returns `200` with `"status":"ok"` and `"checks":{"database":{"status":"up"}}`.
 
@@ -305,9 +313,9 @@ The service trusts exactly one proxy hop (`trust proxy = 1`) so `req.ip` is the 
 
 | App | Lint | Tests | Production build |
 |---|---|---|---|
-| `backend/` | — | `npm test` → **112 passing** (32 suites) | `npm start` |
+| `backend/` | — | `npm test` → **117 passing** (35 files) | `npm start` |
 | `frontend/` | `npm run lint` | `npm test` → **37 passing** (10 files) | `npm run build` |
-| `admin/` | `npm run lint` | `npm test` → **20 passing** (6 files) | `npm run build` |
+| `admin/` | `npm run lint` | `npm test` → **28 passing** (7 files) | `npm run build` |
 
 ```bash
 # API — node:test + supertest + in-memory MongoDB (no external services needed)
@@ -320,7 +328,7 @@ cd frontend && npm run lint && npm test && npm run build
 cd admin && npm run lint && npm test && npm run build
 ```
 
-Backend tests cover auth/RBAC, appointment booking conflicts and cancellation, reviews moderation, contact authorization, video token issuance and dashboard stats, plus the production hardening suite: security headers, CORS allowlist enforcement, invalid/expired/wrong-role JWTs, cross-patient access, per-endpoint rate limits (within limit, 429 format, `Retry-After`, independent buckets), environment validation, secret redaction, readiness semantics and a real `server.js` boot → ready → database-outage → graceful-shutdown test. Regression tests added in the final audit cover canonical slot times (legacy variants, impossible dates, concurrent cancel + book), atomic slot release when a user record is missing, 72-byte password limits (ASCII and multibyte), concurrent duplicate registration and reviews (one `200`, one `409`), server-derived review author names, profile validation, video timestamp/history bounds, upload error handling and doctor image URL validation. Frontend tests cover page metadata, slot formatting and availability, doctor city/speciality filters, profile field mapping, image upload allow-listing, login validation, review submission, theme helpers and display formatters; admin tests cover login per role, message replies/deletion, formatting helpers, image allow-listing, the speciality list and theme helpers.
+Backend tests cover auth/RBAC, appointment booking conflicts and cancellation, reviews moderation, contact authorization, video token issuance and dashboard stats, plus the production hardening suite: security headers, CORS allowlist enforcement, invalid/expired/wrong-role JWTs, cross-patient access, per-endpoint rate limits (within limit, 429 format, `Retry-After`, independent buckets), environment validation, secret redaction, readiness semantics and a real `server.js` boot → ready → database-outage → graceful-shutdown test. Regression tests added in the final audit cover canonical slot times (legacy variants, impossible dates, concurrent cancel + book), atomic slot release when a user record is missing, 72-byte password limits (ASCII and multibyte), concurrent duplicate registration and reviews (one `200`, one `409`), server-derived review author names, profile validation, video timestamp/history bounds, upload error handling and doctor image URL validation. Frontend tests cover page metadata, slot formatting and availability, doctor city/speciality filters, profile field mapping, image upload allow-listing, login validation, review submission, theme helpers and display formatters; admin tests cover login per role, first-admin registration, creating additional admins, message replies/deletion, formatting helpers, image allow-listing, the speciality list and theme helpers.
 
 An end-to-end Playwright run (local harness: real API code + in-memory MongoDB + Cloudinary-compatible upload stub + sandbox ZEGO credentials) exercised the full patient, doctor and admin journeys, 6 responsive widths and 32 API security probes — **24/24 workflows, 271/271 checks and 90/90 viewport checks passed**. The redesign round re-ran the same suite with unchanged assertions and added a design audit of 18 routes across 6 widths in light mode and 2 in dark mode — **144/144 audits passed** (no horizontal overflow, one visible `h1` per page, labelled controls, zero unexpected console errors). Live third-party integrations (real Cloudinary uploads, two-browser ZEGO video) and live production workflows remain unverified while the Render API is down; details and limitations are in [`docs/CAREOS_TESTING_REPORT.md`](docs/CAREOS_TESTING_REPORT.md) and [`docs/CAREOS_UI_REDESIGN.md`](docs/CAREOS_UI_REDESIGN.md).
 

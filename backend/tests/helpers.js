@@ -93,7 +93,14 @@ export const createDoctor = async (overrides = {}) => {
   return { doctor, token: response.body.token };
 };
 
+export const seedBootstrapAdmin = async () => {
+  const { ensureBootstrapAdmin } = await import("../utils/adminBootstrap.js");
+  return ensureBootstrapAdmin(process.env);
+};
+
 export const loginAdmin = async () => {
+  // Admin login is database-backed; tests lazily seed the configured bootstrap admin.
+  await seedBootstrapAdmin();
   const response = await api()
     .post("/api/admin/login")
     .send({ email: TEST_ENV.ADMIN_EMAIL, password: TEST_ENV.ADMIN_PASSWORD });

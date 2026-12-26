@@ -4,6 +4,7 @@ import app from "./app.js";
 import connectDb from "./config/mongodb.js";
 import connectCloudinary from "./config/cloudinary.js";
 import { envStatus, validateEnv } from "./config/env.js";
+import { ensureBootstrapAdmin } from "./utils/adminBootstrap.js";
 import { describeMongoTarget } from "./utils/redact.js";
 import { logger } from "./utils/logger.js";
 
@@ -85,6 +86,15 @@ const startServer = async () => {
   // so it is better to exit and let Render surface a failed deploy than to
   // answer requests with errors. connectDb already logs each attempt.
   await connectDb();
+
+  const adminBootstrap = await ensureBootstrapAdmin(process.env);
+  if (adminBootstrap.created) {
+    logger.info("Admin bootstrap: created the first admin account from ADMIN_EMAIL/ADMIN_PASSWORD");
+  } else if (adminBootstrap.reason === "admins_exist") {
+    logger.info("Admin bootstrap: skipped — admin accounts already exist in MongoDB");
+  } else {
+    logger.info("Admin bootstrap: skipped — ADMIN_EMAIL/ADMIN_PASSWORD not set");
+  }
 
   mongoose.connection.on("disconnected", () =>
     logger.warn("MongoDB disconnected — /api/health will report 503 until it reconnects")
