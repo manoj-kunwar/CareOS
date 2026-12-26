@@ -6,20 +6,6 @@ import header_img from "./header_img.webp";
 import contact_image from "./contact_image.webp";
 import about_image from "./about_image.webp";
 
-// Speciality illustrations (optimised to small WebP files in src/assets).
-import Cardiologist from "./Cardiologist.webp";
-import Dermatologist from "./Dermatologist.webp";
-import Gastroenterologist from "./Gastroenterologist.webp";
-import General_physician from "./general_physician.webp";
-import Gynecologist from "./Gynecologist.webp";
-import Neurologist from "./Neurologist.webp";
-import Ophthalmologist from "./Ophthalmologist.webp";
-import Orthopedic from "./Orthopedic.webp";
-import Pathologist from "./Pathologist.webp";
-import Pediatricians from "./Pediatrician.webp";
-import Pulmonologist from "./Pulmonologist.webp";
-import Urologist from "./Urologist.webp";
-
 export const assets = {
   appointment_img,
   header_img,
@@ -27,19 +13,21 @@ export const assets = {
   about_image,
 };
 
+// Speciality directory entries are icon-driven (see SpecialityMenu.jsx) so
+// the cards stay consistent and professional across every area of care.
 export const specialityData = [
-  { speciality: "General physician", image: General_physician },
-  { speciality: "Gynecologist", image: Gynecologist },
-  { speciality: "Dermatologist", image: Dermatologist },
-  { speciality: "Pediatricians", image: Pediatricians },
-  { speciality: "Neurologist", image: Neurologist },
-  { speciality: "Gastroenterologist", image: Gastroenterologist },
-  { speciality: "Cardiologist", image: Cardiologist },
-  { speciality: "Ophthalmologist", image: Ophthalmologist },
-  { speciality: "Orthopedic", image: Orthopedic },
-  { speciality: "Pathologist", image: Pathologist },
-  { speciality: "Pulmonologist", image: Pulmonologist },
-  { speciality: "Urologist", image: Urologist },
+  { speciality: "General physician" },
+  { speciality: "Gynecologist" },
+  { speciality: "Dermatologist" },
+  { speciality: "Pediatricians" },
+  { speciality: "Neurologist" },
+  { speciality: "Gastroenterologist" },
+  { speciality: "Cardiologist" },
+  { speciality: "Ophthalmologist" },
+  { speciality: "Orthopedic" },
+  { speciality: "Pathologist" },
+  { speciality: "Pulmonologist" },
+  { speciality: "Urologist" },
 ];
 
 /** Canonical list of specialities used by search, filters and the admin form. */

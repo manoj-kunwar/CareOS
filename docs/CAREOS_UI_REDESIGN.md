@@ -121,7 +121,7 @@ The Vercel CSP forbids inline scripts, so theming **never** uses a `<script>` in
 | `src/components/ErrorBoundary.jsx` | Friendly recovery screen (reload / go home) instead of a blank page on render errors. |
 | `src/components/VideoCallRoom.jsx` | **Logic unchanged**; dark stage and calling layout restyled. |
 | `src/components/Header.jsx` | Redesigned hero (editorial headline, real booking CTA, trust cues) still calling `usePageMeta` for `/`. |
-| `src/components/SpecialityMenu.jsx` | Responsive 2/3/4-column speciality grid with descriptions, active state from `/doctors/:speciality`, 44px+ touch targets. |
+| `src/components/SpecialityMenu.jsx` | Icon-led, 1/2/3-column speciality directory (no illustrations) with clinical Lu icons, descriptions, area count, active state from `/doctors/:speciality` and 44px+ touch targets. |
 | `src/components/TopDoctors.jsx`, `RelatedDoctor.jsx` | Doctor showcases using `DoctorCard`. |
 | `src/components/Banner.jsx` | Booking CTA banner with real link to `/doctors`. |
 | `src/components/ReviewSection.jsx` | Doctor reviews: rating summary, accessible radio star input (`Rate N stars`), submit / update / edit / delete flows, empty and loading states. |

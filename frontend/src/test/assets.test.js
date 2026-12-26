@@ -20,6 +20,6 @@ describe("specialities", () => {
     expect(specialities.length).toBe(specialityData.length);
     expect(specialities.length).toBeGreaterThan(0);
     expect(new Set(specialities).size).toBe(specialities.length);
-    expect(specialityData.every((item) => item.image)).toBe(true);
+    expect(specialityData.every((item) => item.image === undefined)).toBe(true);
   });
 });

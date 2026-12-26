@@ -314,7 +314,7 @@ The service trusts exactly one proxy hop (`trust proxy = 1`) so `req.ip` is the 
 | App | Lint | Tests | Production build |
 |---|---|---|---|
 | `backend/` | — | `npm test` → **117 passing** (35 files) | `npm start` |
-| `frontend/` | `npm run lint` | `npm test` → **37 passing** (10 files) | `npm run build` |
+| `frontend/` | `npm run lint` | `npm test` → **39 passing** (11 files) | `npm run build` |
 | `admin/` | `npm run lint` | `npm test` → **28 passing** (7 files) | `npm run build` |
 
 ```bash
